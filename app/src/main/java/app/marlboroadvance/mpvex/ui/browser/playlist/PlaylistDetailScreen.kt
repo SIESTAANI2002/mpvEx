@@ -198,11 +198,11 @@ data class PlaylistDetailScreen(val playlistId: Int) : Screen {
                 onSearch = { },
                 expanded = false,
                 onExpandedChange = { },
-                placeholder = { Text("搜索视频...") },
+                placeholder = { Text("Search videos...") },
                 leadingIcon = {
                   Icon(
                     imageVector = Icons.Filled.Search,
-                    contentDescription = "搜索",
+                    contentDescription = "Search",
                   )
                 },
                 trailingIcon = {
@@ -214,7 +214,7 @@ data class PlaylistDetailScreen(val playlistId: Int) : Screen {
                   ) {
                     Icon(
                       imageVector = Icons.Filled.Close,
-                      contentDescription = "取消",
+                      contentDescription = "Cancel",
                     )
                   }
                 },
@@ -293,7 +293,7 @@ data class PlaylistDetailScreen(val playlistId: Int) : Screen {
                   ) {
                     Icon(
                       imageVector = Icons.Filled.Check,
-                      contentDescription = "完成排序",
+                      contentDescription = "Done reordering",
                       tint = MaterialTheme.colorScheme.primary,
                     )
                   }
@@ -309,7 +309,7 @@ data class PlaylistDetailScreen(val playlistId: Int) : Screen {
                     ) {
                       Icon(
                         imageVector = Icons.Filled.Search,
-                        contentDescription = "搜索视频",
+                        contentDescription = "Search videos",
                         tint = MaterialTheme.colorScheme.onSurface,
                       )
                     }
@@ -322,7 +322,7 @@ data class PlaylistDetailScreen(val playlistId: Int) : Screen {
                       ) {
                         Icon(
                           imageVector = Icons.Outlined.SwapVert,
-                          contentDescription = "重新排序播放列表",
+                          contentDescription = "Reorder playlist",
                           tint = MaterialTheme.colorScheme.onSurface,
                         )
                       }
@@ -397,7 +397,7 @@ data class PlaylistDetailScreen(val playlistId: Int) : Screen {
                         )
                         Spacer(modifier = Modifier.width(4.dp))
                         Text(
-                          text = "播放",
+                          text = "Play",
                           style = MaterialTheme.typography.labelLarge,
                           fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
                         )
@@ -431,12 +431,12 @@ data class PlaylistDetailScreen(val playlistId: Int) : Screen {
               tint = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             Text(
-              text = "未找到视频",
+              text = "No videos found",
               style = MaterialTheme.typography.titleMedium,
               color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             Text(
-              text = "请尝试其他搜索词",
+              text = "Try a different search term",
               style = MaterialTheme.typography.bodyMedium,
               color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -529,7 +529,7 @@ data class PlaylistDetailScreen(val playlistId: Int) : Screen {
           onDismiss = { showUrlDialog = false },
           onCopy = {
             val clipboardManager = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
-            val clip = android.content.ClipData.newPlainText("流媒体 URL", urlDialogContent)
+            val clip = android.content.ClipData.newPlainText("Stream URL", urlDialogContent)
             clipboardManager.setPrimaryClip(clip)
             android.widget.Toast.makeText(context, "URL copied to clipboard", android.widget.Toast.LENGTH_SHORT).show()
           }
@@ -592,12 +592,12 @@ private fun PlaylistVideoListContent(
             tint = MaterialTheme.colorScheme.onSurfaceVariant,
           )
           Text(
-            text = "播放列表中没有视频",
+            text = "No videos in playlist",
             style = MaterialTheme.typography.titleMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
           )
           Text(
-            text = "添加视频以开始使用",
+            text = "Add videos to get started",
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
           )
@@ -690,7 +690,7 @@ private fun PlaylistVideoListContent(
                   ) {
                     Icon(
                       imageVector = Icons.Filled.DragHandle,
-                      contentDescription = "拖动排序",
+                      contentDescription = "Drag to reorder",
                       tint = MaterialTheme.colorScheme.primary,
                     )
                   }
@@ -712,7 +712,7 @@ private fun StreamUrlDialog(
 ) {
   androidx.compose.material3.AlertDialog(
     onDismissRequest = onDismiss,
-    title = { Text("流媒体 URL") },
+    title = { Text("Stream URL") },
     text = {
       Text(
         text = url,
@@ -732,12 +732,12 @@ private fun StreamUrlDialog(
           contentDescription = null,
           modifier = Modifier.padding(end = 4.dp).size(18.dp)
         )
-        Text("复制")
+        Text("Copy")
       }
     },
     dismissButton = {
       androidx.compose.material3.TextButton(onClick = onDismiss) {
-        Text("关闭")
+        Text("Close")
       }
     },
   )
@@ -758,7 +758,7 @@ private fun RemoveFromPlaylistDialog(
     onDismissRequest = onDismiss,
     title = {
       Text(
-        text = "从播放列表中移除 $itemCount 个$itemText？",
+        text = "Remove $itemCount $itemText from playlist?",
         style = MaterialTheme.typography.headlineMedium,
         fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
       )
@@ -775,7 +775,7 @@ private fun RemoveFromPlaylistDialog(
           shape = MaterialTheme.shapes.extraLarge,
         ) {
           Text(
-            text = "所选${itemText}将从播放列表中移除，原始文件不会被删除。",
+            text = "Selected ${itemText} will be removed from the playlist. Original files will not be deleted.",
             style = MaterialTheme.typography.bodyLarge,
             fontWeight = androidx.compose.ui.text.font.FontWeight.Medium,
             color = MaterialTheme.colorScheme.onSecondaryContainer,
@@ -798,7 +798,7 @@ private fun RemoveFromPlaylistDialog(
         shape = MaterialTheme.shapes.extraLarge,
       ) {
         Text(
-          text = "从播放列表中移除",
+          text = "Remove from playlist",
           fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
         )
       }
@@ -808,7 +808,7 @@ private fun RemoveFromPlaylistDialog(
         onClick = onDismiss,
         shape = MaterialTheme.shapes.extraLarge,
       ) {
-        Text("取消", fontWeight = androidx.compose.ui.text.font.FontWeight.Medium)
+        Text("Cancel", fontWeight = androidx.compose.ui.text.font.FontWeight.Medium)
       }
     },
     containerColor = MaterialTheme.colorScheme.surface,

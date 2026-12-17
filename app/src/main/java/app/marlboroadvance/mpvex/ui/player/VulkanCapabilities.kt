@@ -6,7 +6,7 @@ import android.os.Build
 
 object VulkanCapabilities {
   fun isDeviceSupported(context: Context): Boolean {
-    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return false
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.P) return false
 
     return runCatching {
       val packageManager = context.packageManager
@@ -14,11 +14,16 @@ object VulkanCapabilities {
         packageManager.systemAvailableFeatures
           .firstOrNull { it.name == null }
           ?.reqGlEsVersion ?: 0
-      openGlVersion >= 0x00030001 &&
+      val hasVulkan =
         packageManager.hasSystemFeature(
           PackageManager.FEATURE_VULKAN_HARDWARE_VERSION,
-          0x00403000,
-        )
+          0x00401000,
+        ) ||
+          packageManager.hasSystemFeature(
+            PackageManager.FEATURE_VULKAN_HARDWARE_LEVEL,
+            1,
+          )
+      openGlVersion >= 0x00030000 && hasVulkan
     }.getOrDefault(false)
   }
 }

@@ -19,12 +19,18 @@ class HdrScreenOutputTest {
   }
 
   @Test
-  fun `sdr boost only changes inverse tone mapping`() {
+  fun `sdr boost configures PQ BT2020 headroom and inverse tone mapping`() {
     val normal = linearHdrSettings(true, false).toMap()
     val boosted = linearHdrSettings(true, true).toMap()
     assertEquals("no", normal["inverse-tone-mapping"])
+    assertEquals("auto", normal["target-prim"])
+    assertEquals("auto", normal["target-trc"])
+    assertEquals("auto", normal["target-peak"])
     assertEquals("yes", boosted["inverse-tone-mapping"])
-    assertEquals(normal - "inverse-tone-mapping", boosted - "inverse-tone-mapping")
+    assertEquals("bt.2020", boosted["target-prim"])
+    assertEquals("pq", boosted["target-trc"])
+    assertEquals("600", boosted["target-peak"])
+    assertEquals("spline", boosted["tone-mapping"])
   }
 
   @Test

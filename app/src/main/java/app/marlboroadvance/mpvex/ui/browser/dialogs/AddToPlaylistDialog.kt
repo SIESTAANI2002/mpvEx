@@ -82,9 +82,9 @@ fun AddToPlaylistDialog(
           }
           repository.addItemsToPlaylist(playlistId.toInt(), items)
           val message = if (videos.size == 1) {
-            "视频已添加到「$name」"
+            "Video added to \"$name\""
           } else {
-            "${videos.size} 个视频已添加到「$name」"
+            "${videos.size} videos added to \"$name\""
           }
           Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
           showCreateDialog = false
@@ -100,7 +100,7 @@ fun AddToPlaylistDialog(
     onDismissRequest = onDismiss,
     title = {
       Text(
-        text = "添加到播放列表",
+        text = "Add to Playlist",
         style = MaterialTheme.typography.headlineMedium,
         fontWeight = FontWeight.Bold,
       )
@@ -113,9 +113,9 @@ fun AddToPlaylistDialog(
         // Show video count
         Text(
           text = if (videos.size == 1) {
-            "正在添加 1 个视频到播放列表"
+            "Adding 1 video to playlist"
           } else {
-            "正在添加 ${videos.size} 个视频到播放列表"
+            "Adding ${videos.size} videos to playlist"
           },
           style = MaterialTheme.typography.bodyMedium,
           color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -134,7 +134,7 @@ fun AddToPlaylistDialog(
           )
           Spacer(modifier = Modifier.width(8.dp))
           Text(
-            text = "创建新播放列表",
+            text = "Create New Playlist",
             fontWeight = FontWeight.Medium,
           )
         }
@@ -142,7 +142,7 @@ fun AddToPlaylistDialog(
         // Existing playlists
         if (playlists.isNotEmpty()) {
           Text(
-            text = "已有播放列表",
+            text = "Existing Playlists",
             style = MaterialTheme.typography.labelLarge,
             fontWeight = FontWeight.Bold,
             color = MaterialTheme.colorScheme.primary,
@@ -164,9 +164,9 @@ fun AddToPlaylistDialog(
                     }
                     repository.addItemsToPlaylist(playlist.id, items)
                     val message = if (videos.size == 1) {
-                      "视频已添加到「${playlist.name}」"
+                      "Video added to \"${playlist.name}\""
                     } else {
-                      "${videos.size} 个视频已添加到「${playlist.name}」"
+                      "${videos.size} videos added to \"${playlist.name}\""
                     }
                     Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
                   }
@@ -191,7 +191,7 @@ fun AddToPlaylistDialog(
         ),
         shape = MaterialTheme.shapes.extraLarge,
       ) {
-        Text("完成", fontWeight = FontWeight.Bold)
+        Text("Done", fontWeight = FontWeight.Bold)
       }
     },
     dismissButton = {
@@ -199,7 +199,7 @@ fun AddToPlaylistDialog(
         onClick = onDismiss,
         shape = MaterialTheme.shapes.extraLarge,
       ) {
-        Text("取消", fontWeight = FontWeight.Medium)
+        Text("Cancel", fontWeight = FontWeight.Medium)
       }
     },
     containerColor = MaterialTheme.colorScheme.surface,
@@ -251,7 +251,7 @@ private fun PlaylistItemCard(
         )
         Spacer(modifier = Modifier.height(4.dp))
         Text(
-          text = "$itemCount 个视频 • ${formatDate(playlist.updatedAt)}",
+          text = if (itemCount == 1) "1 video • ${formatDate(playlist.updatedAt)}" else "$itemCount videos • ${formatDate(playlist.updatedAt)}",
           style = MaterialTheme.typography.bodySmall,
           color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -283,13 +283,13 @@ private fun EmptyPlaylistsMessage() {
         tint = MaterialTheme.colorScheme.onSurfaceVariant,
       )
       Text(
-        text = "暂无播放列表",
+        text = "No playlists yet",
         style = MaterialTheme.typography.titleMedium,
         fontWeight = FontWeight.Bold,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
       )
       Text(
-        text = "请在上方创建您的第一个播放列表",
+        text = "Create your first playlist above",
         style = MaterialTheme.typography.bodyMedium,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
       )
@@ -308,7 +308,7 @@ private fun CreatePlaylistDialog(
     onDismissRequest = onDismiss,
     title = {
       Text(
-        text = "创建新播放列表",
+        text = "Create New Playlist",
         style = MaterialTheme.typography.headlineSmall,
         fontWeight = FontWeight.Bold,
       )
@@ -317,7 +317,7 @@ private fun CreatePlaylistDialog(
       OutlinedTextField(
         value = playlistName,
         onValueChange = { playlistName = it },
-        label = { Text("播放列表名称") },
+        label = { Text("Playlist name") },
         singleLine = true,
         modifier = Modifier.fillMaxWidth(),
         shape = MaterialTheme.shapes.medium,
@@ -333,7 +333,7 @@ private fun CreatePlaylistDialog(
         enabled = playlistName.isNotBlank(),
         shape = MaterialTheme.shapes.extraLarge,
       ) {
-        Text("创建", fontWeight = FontWeight.Bold)
+        Text("Create", fontWeight = FontWeight.Bold)
       }
     },
     dismissButton = {
@@ -341,7 +341,7 @@ private fun CreatePlaylistDialog(
         onClick = onDismiss,
         shape = MaterialTheme.shapes.extraLarge,
       ) {
-        Text("取消", fontWeight = FontWeight.Medium)
+        Text("Cancel", fontWeight = FontWeight.Medium)
       }
     },
     containerColor = MaterialTheme.colorScheme.surface,
@@ -351,6 +351,6 @@ private fun CreatePlaylistDialog(
 }
 
 private fun formatDate(timestamp: Long): String {
-  val sdf = SimpleDateFormat("yyyy年MM月dd日", Locale.getDefault())
+  val sdf = SimpleDateFormat("MMM dd, yyyy", Locale.getDefault())
   return sdf.format(Date(timestamp))
 }

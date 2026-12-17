@@ -182,12 +182,12 @@ fun FilePickerDialog(
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                   Column(modifier = Modifier.fillMaxWidth()) {
                       Text(
-                        text = "选择字幕",
+                        text = "Select Subtitle",
                         style = MaterialTheme.typography.headlineSmall,
                         fontWeight = FontWeight.Bold,
                       )
                       Text(
-                        text = selectedPath ?: "选择存储位置",
+                        text = selectedPath ?: "Choose Storage Location",
                         style = MaterialTheme.typography.bodyMedium,
                         fontWeight = FontWeight.Medium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -220,12 +220,12 @@ fun FilePickerDialog(
                   ) {
                       Column(modifier = Modifier.weight(1f)) {
                           Text(
-                            text = "选择字幕",
+                            text = "Select Subtitle",
                             style = MaterialTheme.typography.headlineMedium,
                             fontWeight = FontWeight.Bold,
                           )
                           Text(
-                            text = selectedPath ?: "选择存储位置",
+                            text = selectedPath ?: "Choose Storage Location",
                             style = MaterialTheme.typography.bodyMedium,
                             fontWeight = FontWeight.Medium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -276,7 +276,7 @@ fun FilePickerDialog(
                     }
                     if (storageVolumes.isEmpty()) {
                       item {
-                         Text("未找到存储设备", modifier = Modifier.padding(16.dp))
+                         Text("No storage devices found", modifier = Modifier.padding(16.dp))
                       }
                     }
                   } else {
@@ -296,7 +296,7 @@ fun FilePickerDialog(
                     }
                     if (folders.isEmpty() && files.isEmpty()) {
                       item {
-                         Text("没有文件夹或支持的文件", modifier = Modifier.padding(16.dp))
+                         Text("No folders or supported files", modifier = Modifier.padding(16.dp))
                       }
                     }
                   }
@@ -313,7 +313,7 @@ fun FilePickerDialog(
                     shape = MaterialTheme.shapes.extraLarge,
                     // Reduced padding for the button itself if needed, or rely on Row padding
                   ) {
-                    Text("取消", fontWeight = FontWeight.Medium)
+                    Text("Cancel", fontWeight = FontWeight.Medium)
                   }
               }
           }

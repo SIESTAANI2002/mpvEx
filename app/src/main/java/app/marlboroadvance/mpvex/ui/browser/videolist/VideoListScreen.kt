@@ -301,7 +301,7 @@ data class VideoListScreen(
         if (sortedVideosWithInfo.isNotEmpty()) {
           TooltipBox(
             positionProvider = TooltipDefaults.rememberTooltipPositionProvider(TooltipAnchorPosition.Above),
-            tooltip = { PlainTooltip { Text("播放最近播放或第一个视频") } },
+            tooltip = { PlainTooltip { Text("Play recent or first video") } },
             state = rememberTooltipState(),
           ) {
             FloatingActionButton(
@@ -328,7 +328,7 @@ data class VideoListScreen(
                 }
               },
             ) {
-              Icon(Icons.Filled.PlayArrow, contentDescription = "播放最近播放或第一个视频")
+              Icon(Icons.Filled.PlayArrow, contentDescription = "Play recent or first video")
             }
           }
         }
@@ -506,7 +506,7 @@ data class VideoListScreen(
           onDismissRequest = { showPrivateSpaceCompletionDialog.value = false },
           title = {
             Text(
-              text = "已移至私密空间",
+              text = "Moved to Private Space",
               style = MaterialTheme.typography.headlineSmall,
             )
           },
@@ -522,7 +522,7 @@ data class VideoListScreen(
             androidx.compose.material3.Button(
               onClick = { showPrivateSpaceCompletionDialog.value = false },
             ) {
-              Text("关闭")
+              Text("Close")
             }
           },
         )
@@ -613,7 +613,7 @@ private fun VideoListContent(
       ) {
         EmptyState(
           icon = Icons.Filled.VideoLibrary,
-          title = "此文件夹中没有视频",
+          title = "No videos in this folder",
           message = "Videos you add to this folder will appear here",
         )
       }
@@ -884,7 +884,7 @@ private fun VideoSortDialog(
   SortDialog(
     isOpen = isOpen,
     onDismiss = onDismiss,
-    title = "排序与视图选项",
+    title = "Sort & View Options",
     sortType = sortType.displayName,
     onSortTypeChange = { typeName ->
       VideoSortType.entries.find { it.displayName == typeName }?.let(onSortTypeChange)
@@ -910,16 +910,16 @@ private fun VideoSortDialog(
     getLabelForType = { type, _ ->
       when (type) {
         VideoSortType.Title.displayName -> Pair("A-Z", "Z-A")
-        VideoSortType.Duration.displayName -> Pair("最短", "最长")
-        VideoSortType.Date.displayName -> Pair("最旧", "最新")
-        VideoSortType.Size.displayName -> Pair("最小", "最大")
-        else -> Pair("升序", "降序")
+        VideoSortType.Duration.displayName -> Pair("Shortest", "Longest")
+        VideoSortType.Date.displayName -> Pair("Oldest", "Newest")
+        VideoSortType.Size.displayName -> Pair("Smallest", "Largest")
+        else -> Pair("Ascending", "Descending")
       }
     },
     viewModeSelector = ViewModeSelector(
-      label = "查看模式",
-      firstOptionLabel = "文件夹",
-      secondOptionLabel = "树形",
+      label = "View Mode",
+      firstOptionLabel = "Folders",
+      secondOptionLabel = "Tree",
       firstOptionIcon = Icons.Filled.ViewModule,
       secondOptionIcon = Icons.Filled.AccountTree,
       isFirstOptionSelected = folderViewMode == FolderViewMode.AlbumView,
@@ -930,9 +930,9 @@ private fun VideoSortDialog(
       },
     ),
     layoutModeSelector = ViewModeSelector(
-      label = "布局",
-      firstOptionLabel = "列表",
-      secondOptionLabel = "网格",
+      label = "Layout",
+      firstOptionLabel = "List",
+      secondOptionLabel = "Grid",
       firstOptionIcon = Icons.AutoMirrored.Filled.ViewList,
       secondOptionIcon = Icons.Filled.GridView,
       isFirstOptionSelected = mediaLayoutMode == MediaLayoutMode.LIST,
@@ -945,37 +945,37 @@ private fun VideoSortDialog(
     visibilityToggles =
       listOf(
         VisibilityToggle(
-          label = "缩略图",
+          label = "Thumbnails",
           checked = showThumbnails,
           onCheckedChange = { browserPreferences.showVideoThumbnails.set(it) },
         ),
         VisibilityToggle(
-          label = "字幕指示器",
+          label = "Subtitle Indicator",
           checked = showSubtitleIndicator,
           onCheckedChange = { browserPreferences.showSubtitleIndicator.set(it) },
         ),
         VisibilityToggle(
-          label = "完整名称",
+          label = "Full Name",
           checked = unlimitedNameLines,
           onCheckedChange = { appearancePreferences.unlimitedNameLines.set(it) },
         ),
         VisibilityToggle(
-          label = "大小",
+          label = "Size",
           checked = showSizeChip,
           onCheckedChange = { browserPreferences.showSizeChip.set(it) },
         ),
         VisibilityToggle(
-          label = "分辨率",
+          label = "Resolution",
           checked = showResolutionChip,
           onCheckedChange = { browserPreferences.showResolutionChip.set(it) },
         ),
         VisibilityToggle(
-          label = "帧率",
+          label = "Frame Rate",
           checked = showFramerateInResolution,
           onCheckedChange = { browserPreferences.showFramerateInResolution.set(it) },
         ),
         VisibilityToggle(
-          label = "日期",
+          label = "Date",
           checked = showDateChip,
           onCheckedChange = { browserPreferences.showDateChip.set(it) },
         ),

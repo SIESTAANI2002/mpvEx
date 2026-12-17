@@ -106,13 +106,17 @@ import app.marlboroadvance.mpvex.ui.player.VideoAspect
 import app.marlboroadvance.mpvex.ui.player.controls.components.BrightnessSlider
 import app.marlboroadvance.mpvex.ui.player.controls.components.CompactSpeedIndicator
 import app.marlboroadvance.mpvex.ui.player.controls.components.ControlsButton
+import app.marlboroadvance.mpvex.ui.player.controls.components.LocalPlayerButtonStyle
 import app.marlboroadvance.mpvex.ui.player.controls.components.MultipleSpeedPlayerUpdate
+import app.marlboroadvance.mpvex.ui.player.controls.components.ResolvedPlayerButtonStyle
 import app.marlboroadvance.mpvex.ui.player.controls.components.SeekPlayerUpdate
 import app.marlboroadvance.mpvex.ui.player.controls.components.SeekbarWithTimers
 import app.marlboroadvance.mpvex.ui.player.controls.components.SlideToUnlock
 import app.marlboroadvance.mpvex.ui.player.controls.components.SpeedControlSlider
 import app.marlboroadvance.mpvex.ui.player.controls.components.TextPlayerUpdate
 import app.marlboroadvance.mpvex.ui.player.controls.components.VolumeSlider
+import app.marlboroadvance.mpvex.ui.player.controls.components.playerButtonNeonGlow
+import app.marlboroadvance.mpvex.ui.player.controls.components.rememberPlayerButtonStyle
 import app.marlboroadvance.mpvex.ui.player.controls.components.sheets.toFixed
 import app.marlboroadvance.mpvex.ui.theme.controlColor
 import app.marlboroadvance.mpvex.ui.theme.playerRippleConfiguration
@@ -167,14 +171,11 @@ fun PlayerControls(
   val seekBarShown by viewModel.seekBarShown.collectAsState()
   val pausedForCache by MPVLib.propBoolean["paused-for-cache"].collectAsState()
   val paused by MPVLib.propBoolean["pause"].collectAsState()
-  val duration by MPVLib.propInt["duration"].collectAsState()
-  val position by MPVLib.propInt["time-pos"].collectAsState()
-  val precisePosition by viewModel.precisePosition.collectAsState()
-  val preciseDuration by viewModel.preciseDuration.collectAsState()
   val playbackSpeed by MPVLib.propFloat["speed"].collectAsState()
   val doubleTapSeekAmount by viewModel.doubleTapSeekAmount.collectAsState()
   val showDoubleTapOvals by playerPreferences.showDoubleTapOvals.collectAsState()
   val showSeekTime by playerPreferences.showSeekTimeWhileSeeking.collectAsState()
+  val customSkipDuration by playerPreferences.customSkipDuration.collectAsState()
   var isSeeking by remember { mutableStateOf(false) }
   var resetControlsTimestamp by remember { mutableStateOf(0L) }
   val seekText by viewModel.seekText.collectAsState()
@@ -187,28 +188,38 @@ fun PlayerControls(
   val playerTimeToDisappear by playerPreferences.playerTimeToDisappear.collectAsState()
   val chapters by viewModel.chapters.collectAsState(persistentListOf())
   val playlistMode by playerPreferences.playlistMode.collectAsState()
-    val haptic = LocalHapticFeedback.current
-    
+  val haptic = LocalHapticFeedback.current
+  val buttonStyle = rememberPlayerButtonStyle()
+
   val abLoopA by viewModel.abLoopA.collectAsState()
   val abLoopB by viewModel.abLoopB.collectAsState()
 
-  val onOpenSheet: (Sheets) -> Unit = {
-    viewModel.sheetShown.update { _ -> it }
-    if (it == Sheets.None) {
-      viewModel.showControls()
-    } else {
-      viewModel.hideControls()
-      viewModel.panelShown.update { Panels.None }
+  val sheetShown by viewModel.sheetShown.collectAsState()
+
+  val onOpenSheet: (Sheets) -> Unit = remember(viewModel) {
+    { sheet ->
+      viewModel.sheetShown.update { _ -> sheet }
+      if (sheet == Sheets.None || sheet == Sheets.CustomizeControls) {
+        viewModel.showControls()
+        if (sheet == Sheets.CustomizeControls) {
+          viewModel.panelShown.update { Panels.None }
+        }
+      } else {
+        viewModel.hideControls()
+        viewModel.panelShown.update { Panels.None }
+      }
     }
   }
 
-  val onOpenPanel: (Panels) -> Unit = {
-    viewModel.panelShown.update { _ -> it }
-    if (it == Panels.None) {
-      viewModel.showControls()
-    } else {
-      viewModel.hideControls()
-      viewModel.sheetShown.update { Sheets.None }
+  val onOpenPanel: (Panels) -> Unit = remember(viewModel) {
+    { panel ->
+      viewModel.panelShown.update { _ -> panel }
+      if (panel == Panels.None) {
+        viewModel.showControls()
+      } else {
+        viewModel.hideControls()
+        viewModel.sheetShown.update { Sheets.None }
+      }
     }
   }
 
@@ -243,8 +254,15 @@ fun PlayerControls(
     resetControlsTimestamp,
     areControlsLocked,
     isUnlockSliderDragging,
+    sheetShown,
   ) {
-    if (controlsShown && paused == false && !isSeeking && !isUnlockSliderDragging) {
+    if (
+      controlsShown &&
+      paused == false &&
+      !isSeeking &&
+      !isUnlockSliderDragging &&
+      sheetShown != Sheets.CustomizeControls
+    ) {
       // Use 2 second delay when controls are locked, otherwise use user preference
       val delayTime = if (areControlsLocked) 2000L else playerTimeToDisappear.toLong()
       delay(delayTime)
@@ -265,10 +283,12 @@ fun PlayerControls(
 
   DoubleTapToSeekOvals(doubleTapSeekAmount, seekText, showDoubleTapOvals, showSeekTime, showSeekTime, interactionSource)
 
+  val onButtonClickEvent = remember { { resetControlsTimestamp = System.currentTimeMillis() } }
   CompositionLocalProvider(
     LocalRippleConfiguration provides playerRippleConfiguration,
-    LocalPlayerButtonsClickEvent provides { resetControlsTimestamp = System.currentTimeMillis() },
+    LocalPlayerButtonsClickEvent provides onButtonClickEvent,
     LocalContentColor provides Color.White,
+    LocalPlayerButtonStyle provides buttonStyle,
   ) {
     CompositionLocalProvider(
       LocalLayoutDirection provides LayoutDirection.Ltr,
@@ -642,6 +662,9 @@ fun PlayerControls(
                   0.7f to Color.Transparent,
                   1.0f to Color.Transparent,
                 )
+              val centerButtonStyle = remember(buttonStyle) {
+                buttonStyle.copy(isCapsule = true, cornerDp = 32.dp)
+              }
 
               if (playlistMode && viewModel.hasPlaylistSupport()) {
                 androidx.compose.foundation.layout.Row(
@@ -652,6 +675,7 @@ fun PlayerControls(
                     modifier =
                       Modifier
                         .size(56.dp)
+                        .playerButtonNeonGlow(centerButtonStyle)
                         .clip(CircleShape)
                         .clickable(
                           enabled = viewModel.hasPrevious(),
@@ -661,41 +685,27 @@ fun PlayerControls(
                           },
                         )
                         .then(
-                          if (hideBackground) {
+                          if (centerButtonStyle.isMinimal) {
                             Modifier.background(brush = buttonShadow, shape = CircleShape)
                           } else {
                             Modifier
                           },
                         ),
                     shape = CircleShape,
-                    color =
-                      if (!hideBackground) {
-                        MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.55f)
-                      } else {
-                        Color.Transparent
-                      },
-                    contentColor = MaterialTheme.colorScheme.onSurface,
+                    color = centerButtonStyle.containerColor,
+                    contentColor = centerButtonStyle.contentColor,
                     tonalElevation = 0.dp,
                     shadowElevation = 0.dp,
-                    border =
-                      if (!hideBackground) {
-                        BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
-                      } else {
-                        null
-                      },
+                    border = centerButtonStyle.border,
                   ) {
                     Icon(
                       imageVector = Icons.Default.SkipPrevious,
-                      contentDescription = "上一个",
+                      contentDescription = "Previous",
                       tint =
                         if (viewModel.hasPrevious()) {
-                          if (hideBackground) controlColor else MaterialTheme.colorScheme.onSurface
+                          centerButtonStyle.contentColor
                         } else {
-                          if (hideBackground) {
-                            controlColor.copy(alpha = 0.38f)
-                          } else {
-                            MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
-                          }
+                          centerButtonStyle.contentColor.copy(alpha = 0.38f)
                         },
                       modifier = Modifier
                         .fillMaxSize()
@@ -707,34 +717,25 @@ fun PlayerControls(
                     modifier =
                       Modifier
                         .size(64.dp)
+                        .playerButtonNeonGlow(centerButtonStyle)
                         .clip(CircleShape)
                         .clickable(interaction, ripple(), onClick = {
                           resetControlsTimestamp = System.currentTimeMillis()
                           viewModel.pauseUnpause()
                         })
                         .then(
-                          if (hideBackground) {
+                          if (centerButtonStyle.isMinimal) {
                             Modifier.background(brush = buttonShadow, shape = CircleShape)
                           } else {
                             Modifier
                           },
                         ),
                     shape = CircleShape,
-                    color =
-                      if (!hideBackground) {
-                        MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.55f)
-                      } else {
-                        Color.Transparent
-                      },
-                    contentColor = if (hideBackground) controlColor else MaterialTheme.colorScheme.onSurface,
+                    color = centerButtonStyle.containerColor,
+                    contentColor = centerButtonStyle.contentColor,
                     tonalElevation = 0.dp,
                     shadowElevation = 0.dp,
-                    border =
-                      if (!hideBackground) {
-                        BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
-                      } else {
-                        null
-                      },
+                    border = centerButtonStyle.border,
                   ) {
                     Image(
                       painter = rememberAnimatedVectorPainter(icon, paused == false),
@@ -750,6 +751,7 @@ fun PlayerControls(
                     modifier =
                       Modifier
                         .size(56.dp)
+                        .playerButtonNeonGlow(centerButtonStyle)
                         .clip(CircleShape)
                         .clickable(
                           enabled = viewModel.hasNext(),
@@ -759,41 +761,27 @@ fun PlayerControls(
                           },
                         )
                         .then(
-                          if (hideBackground) {
+                          if (centerButtonStyle.isMinimal) {
                             Modifier.background(brush = buttonShadow, shape = CircleShape)
                           } else {
                             Modifier
                           },
                         ),
                     shape = CircleShape,
-                    color =
-                      if (!hideBackground) {
-                        MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.55f)
-                      } else {
-                        Color.Transparent
-                      },
-                    contentColor = MaterialTheme.colorScheme.onSurface,
+                    color = centerButtonStyle.containerColor,
+                    contentColor = centerButtonStyle.contentColor,
                     tonalElevation = 0.dp,
                     shadowElevation = 0.dp,
-                    border =
-                      if (!hideBackground) {
-                        BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
-                      } else {
-                        null
-                      },
+                    border = centerButtonStyle.border,
                   ) {
                     Icon(
                       imageVector = Icons.Default.SkipNext,
-                      contentDescription = "下一个",
+                      contentDescription = "Next",
                       tint =
                         if (viewModel.hasNext()) {
-                          if (hideBackground) controlColor else MaterialTheme.colorScheme.onSurface
+                          centerButtonStyle.contentColor
                         } else {
-                          if (hideBackground) {
-                            controlColor.copy(alpha = 0.38f)
-                          } else {
-                            MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
-                          }
+                          centerButtonStyle.contentColor.copy(alpha = 0.38f)
                         },
                       modifier = Modifier
                         .fillMaxSize()
@@ -806,34 +794,25 @@ fun PlayerControls(
                   modifier =
                     Modifier
                       .size(64.dp)
+                      .playerButtonNeonGlow(centerButtonStyle)
                       .clip(CircleShape)
                       .clickable(interaction, ripple(), onClick = {
                         resetControlsTimestamp = System.currentTimeMillis()
                         viewModel.pauseUnpause()
                       })
                       .then(
-                        if (hideBackground) {
+                        if (centerButtonStyle.isMinimal) {
                           Modifier.background(brush = buttonShadow, shape = CircleShape)
                         } else {
                           Modifier
                         },
                       ),
                   shape = CircleShape,
-                  color =
-                    if (!hideBackground) {
-                      MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.55f)
-                    } else {
-                      Color.Transparent
-                    },
-                  contentColor = if (hideBackground) controlColor else MaterialTheme.colorScheme.onSurface,
+                  color = centerButtonStyle.containerColor,
+                  contentColor = centerButtonStyle.contentColor,
                   tonalElevation = 0.dp,
                   shadowElevation = 0.dp,
-                  border =
-                    if (!hideBackground) {
-                      BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
-                    } else {
-                      null
-                    },
+                  border = centerButtonStyle.border,
                 ) {
                   Image(
                     painter = rememberAnimatedVectorPainter(icon, paused == false),
@@ -888,6 +867,9 @@ fun PlayerControls(
                 end.linkTo(parent.end, spacing.large)
               },
         ) {
+          val duration by MPVLib.propInt["duration"].collectAsState()
+          val precisePosition by viewModel.precisePosition.collectAsState()
+          val preciseDuration by viewModel.preciseDuration.collectAsState()
           val invertDuration by playerPreferences.invertDuration.collectAsState()
           val seekbarStyle by appearancePreferences.seekbarStyle.collectAsState()
           var wasPlayerAlreadyPaused by remember { mutableStateOf(false) }
@@ -897,7 +879,6 @@ fun PlayerControls(
             duration = if (preciseDuration > 0) preciseDuration else duration?.toFloat() ?: 0f,
             onValueChange = {
               if (!isSeeking) {
-                // First drag frame - pause playback
                 wasPlayerAlreadyPaused = paused ?: false
                 if (!wasPlayerAlreadyPaused) {
                   viewModel.pause()
@@ -910,7 +891,6 @@ fun PlayerControls(
             onValueChangeFinished = {
               isSeeking = false
               resetControlsTimestamp = System.currentTimeMillis()
-              // Unpause if it wasn't paused before seeking
               if (!wasPlayerAlreadyPaused) {
                 viewModel.unpause()
               }
@@ -1054,6 +1034,7 @@ fun PlayerControls(
             onOpenPanel = onOpenPanel,
             viewModel = viewModel,
             activity = activity,
+            customSkipDuration = customSkipDuration,
           )
         }
 
@@ -1115,6 +1096,7 @@ fun PlayerControls(
               onOpenPanel = onOpenPanel,
               viewModel = viewModel,
               activity = activity,
+              customSkipDuration = customSkipDuration,
             )
           } else {
             BottomRightPlayerControlsLandscape(
@@ -1133,6 +1115,7 @@ fun PlayerControls(
               onOpenPanel = onOpenPanel,
               viewModel = viewModel,
               activity = activity,
+              customSkipDuration = customSkipDuration,
             )
           }
         }
@@ -1189,13 +1172,13 @@ fun PlayerControls(
             onOpenPanel = onOpenPanel,
             viewModel = viewModel,
             activity = activity,
+            customSkipDuration = customSkipDuration,
           )
         }
 
       }
     }
 
-    val sheetShown by viewModel.sheetShown.collectAsState()
     val subtitles by viewModel.subtitleTracks.collectAsState(persistentListOf())
     val audioTracks by viewModel.audioTracks.collectAsState(persistentListOf())
     val sleepTimerTimeRemaining by viewModel.remainingTime.collectAsState()

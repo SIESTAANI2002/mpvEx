@@ -49,7 +49,7 @@ class SubtitlesPreferences(
   
   val subdlApiKey = preferenceStore.getString("subdl_api_key", "")
   val subtitleSaveFolder = preferenceStore.getString("sub_save_folder", "")
-  val subdlLanguages = preferenceStore.getStringSet("subdl_languages", setOf("zh"))
+  val subdlLanguages = preferenceStore.getStringSet("subdl_languages", setOf("en"))
   
   val wyzieSources = preferenceStore.getStringSet("wyzie_sources", setOf("all"))
   val wyzieFormats = preferenceStore.getStringSet("wyzie_formats", setOf("srt", "ass"))
@@ -57,7 +57,7 @@ class SubtitlesPreferences(
   val wyzieHearingImpaired = preferenceStore.getBoolean("wyzie_hi", false)
 
   companion object {
-    const val DEFAULT_PREFERRED_LANGUAGES = "特效,Simplified,chs,CN,简,ch,zh,中"
+    const val DEFAULT_PREFERRED_LANGUAGES = "eng,en,English"
   }
 }
 

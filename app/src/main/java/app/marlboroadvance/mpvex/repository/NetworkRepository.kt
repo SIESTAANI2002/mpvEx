@@ -130,7 +130,7 @@ class NetworkRepository(
             connectionId = connection.id,
             isConnected = false,
             isConnecting = false,
-            error = e.message ?: "连接失败",
+            error = e.message ?: "Connection failed",
           ),
         )
         throw e
@@ -144,7 +144,7 @@ class NetworkRepository(
           connectionId = connection.id,
           isConnected = false,
           isConnecting = false,
-          error = e.message ?: "连接失败",
+          error = e.message ?: "Connection failed",
         ),
       )
       Result.failure(e)

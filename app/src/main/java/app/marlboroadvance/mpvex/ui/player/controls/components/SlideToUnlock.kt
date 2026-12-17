@@ -79,7 +79,7 @@ fun SlideToUnlock(
       contentAlignment = Alignment.Center,
     ) {
       Text(
-        text = "滑动解锁",
+        text = "Slide to unlock",
         color = Color.White.copy(alpha = 0.7f),
         fontSize = 16.sp,
         fontWeight = FontWeight.Medium,
@@ -147,7 +147,7 @@ fun SlideToUnlock(
       ) { showUnlock ->
         Icon(
           imageVector = if (showUnlock) Icons.Filled.LockOpen else Icons.Filled.Lock,
-          contentDescription = "滑动解锁",
+          contentDescription = "Slide to unlock",
           tint = Color.White,
           modifier = Modifier.size(28.dp),
         )

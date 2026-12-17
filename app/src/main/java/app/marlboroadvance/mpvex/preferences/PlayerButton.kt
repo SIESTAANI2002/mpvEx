@@ -1,35 +1,133 @@
 package app.marlboroadvance.mpvex.preferences
 
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
-import androidx.compose.material.icons.automirrored.outlined.Segment
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.automirrored.twotone.ArrowBack
+import androidx.compose.material.icons.filled.AspectRatio
+import androidx.compose.material.icons.filled.Audiotrack
+import androidx.compose.material.icons.filled.Autorenew
+import androidx.compose.material.icons.filled.Bookmarks
+import androidx.compose.material.icons.filled.Camera
+import androidx.compose.material.icons.filled.CameraAlt
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.FastForward
+import androidx.compose.material.icons.filled.FastRewind
+import androidx.compose.material.icons.filled.FitScreen
+import androidx.compose.material.icons.filled.Flip
+import androidx.compose.material.icons.filled.HdrOff
+import androidx.compose.material.icons.filled.HdrOn
+import androidx.compose.material.icons.filled.Headset
+import androidx.compose.material.icons.filled.LockOpen
+import androidx.compose.material.icons.filled.Memory
+import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.PictureInPictureAlt
+import androidx.compose.material.icons.filled.Repeat
+import androidx.compose.material.icons.filled.RepeatOn
+import androidx.compose.material.icons.filled.RepeatOne
+import androidx.compose.material.icons.filled.ScreenRotation
+import androidx.compose.material.icons.filled.Shuffle
+import androidx.compose.material.icons.filled.ShuffleOn
+import androidx.compose.material.icons.filled.Speed
+import androidx.compose.material.icons.filled.Subtitles
+import androidx.compose.material.icons.filled.Title
+import androidx.compose.material.icons.filled.ZoomIn
+import androidx.compose.material.icons.filled.ZoomOutMap
 import androidx.compose.material.icons.outlined.AspectRatio
 import androidx.compose.material.icons.outlined.Audiotrack
+import androidx.compose.material.icons.outlined.Autorenew
 import androidx.compose.material.icons.outlined.Bookmarks
 import androidx.compose.material.icons.outlined.Camera
+import androidx.compose.material.icons.outlined.CameraAlt
+import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.FastForward
+import androidx.compose.material.icons.outlined.FastRewind
+import androidx.compose.material.icons.outlined.FitScreen
+import androidx.compose.material.icons.outlined.Flip
+import androidx.compose.material.icons.outlined.HdrOff
+import androidx.compose.material.icons.outlined.HdrOn
+import androidx.compose.material.icons.outlined.Headset
 import androidx.compose.material.icons.outlined.LockOpen
 import androidx.compose.material.icons.outlined.Memory
 import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material.icons.outlined.PictureInPictureAlt
+import androidx.compose.material.icons.outlined.Repeat
+import androidx.compose.material.icons.outlined.RepeatOn
+import androidx.compose.material.icons.outlined.RepeatOne
 import androidx.compose.material.icons.outlined.ScreenRotation
+import androidx.compose.material.icons.outlined.Shuffle
+import androidx.compose.material.icons.outlined.ShuffleOn
 import androidx.compose.material.icons.outlined.Speed
 import androidx.compose.material.icons.outlined.Subtitles
 import androidx.compose.material.icons.outlined.Title
-import androidx.compose.material.icons.outlined.Flip
-import androidx.compose.material.icons.outlined.Repeat
-import androidx.compose.material.icons.outlined.Autorenew
-import androidx.compose.material.icons.outlined.Segment
 import androidx.compose.material.icons.outlined.ZoomIn
-import androidx.compose.material.icons.outlined.FastForward
-import androidx.compose.material.icons.outlined.Shuffle
-import androidx.compose.material.icons.outlined.SwapVert
-import androidx.compose.material.icons.outlined.PlayCircle
-import androidx.compose.material.icons.outlined.Headset
-import androidx.compose.material.icons.outlined.HdrOn
+import androidx.compose.material.icons.outlined.ZoomOutMap
+import androidx.compose.material.icons.rounded.AspectRatio
+import androidx.compose.material.icons.rounded.Audiotrack
+import androidx.compose.material.icons.rounded.Autorenew
+import androidx.compose.material.icons.rounded.Bookmarks
+import androidx.compose.material.icons.rounded.Camera
+import androidx.compose.material.icons.rounded.CameraAlt
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.FastForward
+import androidx.compose.material.icons.rounded.FastRewind
+import androidx.compose.material.icons.rounded.FitScreen
+import androidx.compose.material.icons.rounded.Flip
+import androidx.compose.material.icons.rounded.HdrOff
+import androidx.compose.material.icons.rounded.HdrOn
+import androidx.compose.material.icons.rounded.Headset
+import androidx.compose.material.icons.rounded.LockOpen
+import androidx.compose.material.icons.rounded.Memory
+import androidx.compose.material.icons.rounded.MoreVert
+import androidx.compose.material.icons.rounded.PictureInPictureAlt
+import androidx.compose.material.icons.rounded.Repeat
+import androidx.compose.material.icons.rounded.RepeatOn
+import androidx.compose.material.icons.rounded.RepeatOne
+import androidx.compose.material.icons.rounded.ScreenRotation
+import androidx.compose.material.icons.rounded.Shuffle
+import androidx.compose.material.icons.rounded.ShuffleOn
+import androidx.compose.material.icons.rounded.Speed
+import androidx.compose.material.icons.rounded.Subtitles
+import androidx.compose.material.icons.rounded.Title
+import androidx.compose.material.icons.rounded.ZoomIn
+import androidx.compose.material.icons.rounded.ZoomOutMap
+import androidx.compose.material.icons.twotone.AspectRatio
+import androidx.compose.material.icons.twotone.Audiotrack
+import androidx.compose.material.icons.twotone.Autorenew
+import androidx.compose.material.icons.twotone.Bookmarks
+import androidx.compose.material.icons.twotone.Camera
+import androidx.compose.material.icons.twotone.CameraAlt
+import androidx.compose.material.icons.twotone.Close
+import androidx.compose.material.icons.twotone.FastForward
+import androidx.compose.material.icons.twotone.FastRewind
+import androidx.compose.material.icons.twotone.FitScreen
+import androidx.compose.material.icons.twotone.Flip
+import androidx.compose.material.icons.twotone.HdrOff
+import androidx.compose.material.icons.twotone.HdrOn
+import androidx.compose.material.icons.twotone.Headset
+import androidx.compose.material.icons.twotone.LockOpen
+import androidx.compose.material.icons.twotone.Memory
+import androidx.compose.material.icons.twotone.MoreVert
+import androidx.compose.material.icons.twotone.PictureInPictureAlt
+import androidx.compose.material.icons.twotone.Repeat
+import androidx.compose.material.icons.twotone.RepeatOn
+import androidx.compose.material.icons.twotone.RepeatOne
+import androidx.compose.material.icons.twotone.ScreenRotation
+import androidx.compose.material.icons.twotone.Shuffle
+import androidx.compose.material.icons.twotone.ShuffleOn
+import androidx.compose.material.icons.twotone.Speed
+import androidx.compose.material.icons.twotone.Subtitles
+import androidx.compose.material.icons.twotone.Title
+import androidx.compose.material.icons.twotone.ZoomIn
+import androidx.compose.material.icons.twotone.ZoomOutMap
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import app.marlboroadvance.mpvex.R
+import app.marlboroadvance.mpvex.ui.player.PlayerButtonIconStyle
+import app.marlboroadvance.mpvex.ui.player.RepeatMode
+import app.marlboroadvance.mpvex.ui.player.VideoAspect
 
 /**
  * Represents a customizable button in the player controls.
@@ -53,7 +151,7 @@ enum class PlayerButton(
   AUDIO_TRACK(Icons.Outlined.Audiotrack),
   SUBTITLES(Icons.Outlined.Subtitles),
   MORE_OPTIONS(Icons.Outlined.MoreVert),
-  CURRENT_CHAPTER(Icons.Outlined.Bookmarks), // <-- CHANGED ICON
+  CURRENT_CHAPTER(Icons.Outlined.Bookmarks),
   REPEAT_MODE(Icons.Outlined.Repeat),
   SHUFFLE(Icons.Outlined.Shuffle),
   MIRROR(Icons.Outlined.Flip),
@@ -62,6 +160,252 @@ enum class PlayerButton(
   CUSTOM_SKIP(Icons.Outlined.FastForward),
   BACKGROUND_PLAYBACK(Icons.Outlined.Headset),
   NONE(Icons.Outlined.Bookmarks),
+}
+
+object PlayerButtonIcons {
+  fun backArrow(style: PlayerButtonIconStyle): ImageVector =
+    when (style) {
+      PlayerButtonIconStyle.Rounded -> Icons.AutoMirrored.Rounded.ArrowBack
+      PlayerButtonIconStyle.Filled -> Icons.AutoMirrored.Filled.ArrowBack
+      PlayerButtonIconStyle.Outlined -> Icons.AutoMirrored.Outlined.ArrowBack
+      PlayerButtonIconStyle.TwoTone -> Icons.AutoMirrored.TwoTone.ArrowBack
+    }
+
+  fun bookmarks(style: PlayerButtonIconStyle): ImageVector =
+    when (style) {
+      PlayerButtonIconStyle.Rounded -> Icons.Rounded.Bookmarks
+      PlayerButtonIconStyle.Filled -> Icons.Filled.Bookmarks
+      PlayerButtonIconStyle.Outlined -> Icons.Outlined.Bookmarks
+      PlayerButtonIconStyle.TwoTone -> Icons.TwoTone.Bookmarks
+    }
+
+  fun speed(style: PlayerButtonIconStyle): ImageVector =
+    when (style) {
+      PlayerButtonIconStyle.Rounded -> Icons.Rounded.Speed
+      PlayerButtonIconStyle.Filled -> Icons.Filled.Speed
+      PlayerButtonIconStyle.Outlined -> Icons.Outlined.Speed
+      PlayerButtonIconStyle.TwoTone -> Icons.TwoTone.Speed
+    }
+
+  fun decoder(style: PlayerButtonIconStyle): ImageVector =
+    when (style) {
+      PlayerButtonIconStyle.Rounded -> Icons.Rounded.Memory
+      PlayerButtonIconStyle.Filled -> Icons.Filled.Memory
+      PlayerButtonIconStyle.Outlined -> Icons.Outlined.Memory
+      PlayerButtonIconStyle.TwoTone -> Icons.TwoTone.Memory
+    }
+
+  fun hdr(style: PlayerButtonIconStyle, active: Boolean): ImageVector =
+    if (active) {
+      when (style) {
+        PlayerButtonIconStyle.Rounded -> Icons.Rounded.HdrOn
+        PlayerButtonIconStyle.Filled -> Icons.Filled.HdrOn
+        PlayerButtonIconStyle.Outlined -> Icons.Outlined.HdrOn
+        PlayerButtonIconStyle.TwoTone -> Icons.TwoTone.HdrOn
+      }
+    } else {
+      when (style) {
+        PlayerButtonIconStyle.Rounded -> Icons.Rounded.HdrOff
+        PlayerButtonIconStyle.Filled -> Icons.Filled.HdrOff
+        PlayerButtonIconStyle.Outlined -> Icons.Outlined.HdrOff
+        PlayerButtonIconStyle.TwoTone -> Icons.TwoTone.HdrOff
+      }
+    }
+
+  fun screenRotation(style: PlayerButtonIconStyle): ImageVector =
+    when (style) {
+      PlayerButtonIconStyle.Rounded -> Icons.Rounded.ScreenRotation
+      PlayerButtonIconStyle.Filled -> Icons.Filled.ScreenRotation
+      PlayerButtonIconStyle.Outlined -> Icons.Outlined.ScreenRotation
+      PlayerButtonIconStyle.TwoTone -> Icons.TwoTone.ScreenRotation
+    }
+
+  fun camera(style: PlayerButtonIconStyle): ImageVector =
+    when (style) {
+      PlayerButtonIconStyle.Rounded -> Icons.Rounded.Camera
+      PlayerButtonIconStyle.Filled -> Icons.Filled.Camera
+      PlayerButtonIconStyle.Outlined -> Icons.Outlined.Camera
+      PlayerButtonIconStyle.TwoTone -> Icons.TwoTone.Camera
+    }
+
+  fun cameraAlt(style: PlayerButtonIconStyle): ImageVector =
+    when (style) {
+      PlayerButtonIconStyle.Rounded -> Icons.Rounded.CameraAlt
+      PlayerButtonIconStyle.Filled -> Icons.Filled.CameraAlt
+      PlayerButtonIconStyle.Outlined -> Icons.Outlined.CameraAlt
+      PlayerButtonIconStyle.TwoTone -> Icons.TwoTone.CameraAlt
+    }
+
+  fun fastRewind(style: PlayerButtonIconStyle): ImageVector =
+    when (style) {
+      PlayerButtonIconStyle.Rounded -> Icons.Rounded.FastRewind
+      PlayerButtonIconStyle.Filled -> Icons.Filled.FastRewind
+      PlayerButtonIconStyle.Outlined -> Icons.Outlined.FastRewind
+      PlayerButtonIconStyle.TwoTone -> Icons.TwoTone.FastRewind
+    }
+
+  fun fastForward(style: PlayerButtonIconStyle): ImageVector =
+    when (style) {
+      PlayerButtonIconStyle.Rounded -> Icons.Rounded.FastForward
+      PlayerButtonIconStyle.Filled -> Icons.Filled.FastForward
+      PlayerButtonIconStyle.Outlined -> Icons.Outlined.FastForward
+      PlayerButtonIconStyle.TwoTone -> Icons.TwoTone.FastForward
+    }
+
+  fun zoomIn(style: PlayerButtonIconStyle): ImageVector =
+    when (style) {
+      PlayerButtonIconStyle.Rounded -> Icons.Rounded.ZoomIn
+      PlayerButtonIconStyle.Filled -> Icons.Filled.ZoomIn
+      PlayerButtonIconStyle.Outlined -> Icons.Outlined.ZoomIn
+      PlayerButtonIconStyle.TwoTone -> Icons.TwoTone.ZoomIn
+    }
+
+  fun pictureInPicture(style: PlayerButtonIconStyle): ImageVector =
+    when (style) {
+      PlayerButtonIconStyle.Rounded -> Icons.Rounded.PictureInPictureAlt
+      PlayerButtonIconStyle.Filled -> Icons.Filled.PictureInPictureAlt
+      PlayerButtonIconStyle.Outlined -> Icons.Outlined.PictureInPictureAlt
+      PlayerButtonIconStyle.TwoTone -> Icons.TwoTone.PictureInPictureAlt
+    }
+
+  fun aspectRatio(style: PlayerButtonIconStyle, aspect: VideoAspect): ImageVector =
+    when (aspect) {
+      VideoAspect.Fit ->
+        when (style) {
+          PlayerButtonIconStyle.Rounded -> Icons.Rounded.AspectRatio
+          PlayerButtonIconStyle.Filled -> Icons.Filled.AspectRatio
+          PlayerButtonIconStyle.Outlined -> Icons.Outlined.AspectRatio
+          PlayerButtonIconStyle.TwoTone -> Icons.TwoTone.AspectRatio
+        }
+      VideoAspect.Stretch ->
+        when (style) {
+          PlayerButtonIconStyle.Rounded -> Icons.Rounded.ZoomOutMap
+          PlayerButtonIconStyle.Filled -> Icons.Filled.ZoomOutMap
+          PlayerButtonIconStyle.Outlined -> Icons.Outlined.ZoomOutMap
+          PlayerButtonIconStyle.TwoTone -> Icons.TwoTone.ZoomOutMap
+        }
+      VideoAspect.Crop ->
+        when (style) {
+          PlayerButtonIconStyle.Rounded -> Icons.Rounded.FitScreen
+          PlayerButtonIconStyle.Filled -> Icons.Filled.FitScreen
+          PlayerButtonIconStyle.Outlined -> Icons.Outlined.FitScreen
+          PlayerButtonIconStyle.TwoTone -> Icons.TwoTone.FitScreen
+        }
+    }
+
+  fun lockOpen(style: PlayerButtonIconStyle): ImageVector =
+    when (style) {
+      PlayerButtonIconStyle.Rounded -> Icons.Rounded.LockOpen
+      PlayerButtonIconStyle.Filled -> Icons.Filled.LockOpen
+      PlayerButtonIconStyle.Outlined -> Icons.Outlined.LockOpen
+      PlayerButtonIconStyle.TwoTone -> Icons.TwoTone.LockOpen
+    }
+
+  fun audioTrack(style: PlayerButtonIconStyle): ImageVector =
+    when (style) {
+      PlayerButtonIconStyle.Rounded -> Icons.Rounded.Audiotrack
+      PlayerButtonIconStyle.Filled -> Icons.Filled.Audiotrack
+      PlayerButtonIconStyle.Outlined -> Icons.Outlined.Audiotrack
+      PlayerButtonIconStyle.TwoTone -> Icons.TwoTone.Audiotrack
+    }
+
+  fun subtitles(style: PlayerButtonIconStyle): ImageVector =
+    when (style) {
+      PlayerButtonIconStyle.Rounded -> Icons.Rounded.Subtitles
+      PlayerButtonIconStyle.Filled -> Icons.Filled.Subtitles
+      PlayerButtonIconStyle.Outlined -> Icons.Outlined.Subtitles
+      PlayerButtonIconStyle.TwoTone -> Icons.TwoTone.Subtitles
+    }
+
+  fun moreOptions(style: PlayerButtonIconStyle): ImageVector =
+    when (style) {
+      PlayerButtonIconStyle.Rounded -> Icons.Rounded.MoreVert
+      PlayerButtonIconStyle.Filled -> Icons.Filled.MoreVert
+      PlayerButtonIconStyle.Outlined -> Icons.Outlined.MoreVert
+      PlayerButtonIconStyle.TwoTone -> Icons.TwoTone.MoreVert
+    }
+
+  fun repeat(style: PlayerButtonIconStyle, mode: RepeatMode): ImageVector =
+    when (mode) {
+      RepeatMode.OFF ->
+        when (style) {
+          PlayerButtonIconStyle.Rounded -> Icons.Rounded.Repeat
+          PlayerButtonIconStyle.Filled -> Icons.Filled.Repeat
+          PlayerButtonIconStyle.Outlined -> Icons.Outlined.Repeat
+          PlayerButtonIconStyle.TwoTone -> Icons.TwoTone.Repeat
+        }
+      RepeatMode.ONE ->
+        when (style) {
+          PlayerButtonIconStyle.Rounded -> Icons.Rounded.RepeatOne
+          PlayerButtonIconStyle.Filled -> Icons.Filled.RepeatOne
+          PlayerButtonIconStyle.Outlined -> Icons.Outlined.RepeatOne
+          PlayerButtonIconStyle.TwoTone -> Icons.TwoTone.RepeatOne
+        }
+      RepeatMode.ALL ->
+        when (style) {
+          PlayerButtonIconStyle.Rounded -> Icons.Rounded.RepeatOn
+          PlayerButtonIconStyle.Filled -> Icons.Filled.RepeatOn
+          PlayerButtonIconStyle.Outlined -> Icons.Outlined.RepeatOn
+          PlayerButtonIconStyle.TwoTone -> Icons.TwoTone.RepeatOn
+        }
+    }
+
+  fun shuffle(style: PlayerButtonIconStyle, enabled: Boolean): ImageVector =
+    if (enabled) {
+      when (style) {
+        PlayerButtonIconStyle.Rounded -> Icons.Rounded.ShuffleOn
+        PlayerButtonIconStyle.Filled -> Icons.Filled.ShuffleOn
+        PlayerButtonIconStyle.Outlined -> Icons.Outlined.ShuffleOn
+        PlayerButtonIconStyle.TwoTone -> Icons.TwoTone.ShuffleOn
+      }
+    } else {
+      when (style) {
+        PlayerButtonIconStyle.Rounded -> Icons.Rounded.Shuffle
+        PlayerButtonIconStyle.Filled -> Icons.Filled.Shuffle
+        PlayerButtonIconStyle.Outlined -> Icons.Outlined.Shuffle
+        PlayerButtonIconStyle.TwoTone -> Icons.TwoTone.Shuffle
+      }
+    }
+
+  fun flip(style: PlayerButtonIconStyle): ImageVector =
+    when (style) {
+      PlayerButtonIconStyle.Rounded -> Icons.Rounded.Flip
+      PlayerButtonIconStyle.Filled -> Icons.Filled.Flip
+      PlayerButtonIconStyle.Outlined -> Icons.Outlined.Flip
+      PlayerButtonIconStyle.TwoTone -> Icons.TwoTone.Flip
+    }
+
+  fun abLoop(style: PlayerButtonIconStyle): ImageVector =
+    when (style) {
+      PlayerButtonIconStyle.Rounded -> Icons.Rounded.Autorenew
+      PlayerButtonIconStyle.Filled -> Icons.Filled.Autorenew
+      PlayerButtonIconStyle.Outlined -> Icons.Outlined.Autorenew
+      PlayerButtonIconStyle.TwoTone -> Icons.TwoTone.Autorenew
+    }
+
+  fun close(style: PlayerButtonIconStyle): ImageVector =
+    when (style) {
+      PlayerButtonIconStyle.Rounded -> Icons.Rounded.Close
+      PlayerButtonIconStyle.Filled -> Icons.Filled.Close
+      PlayerButtonIconStyle.Outlined -> Icons.Outlined.Close
+      PlayerButtonIconStyle.TwoTone -> Icons.TwoTone.Close
+    }
+
+  fun backgroundPlayback(style: PlayerButtonIconStyle): ImageVector =
+    when (style) {
+      PlayerButtonIconStyle.Rounded -> Icons.Rounded.Headset
+      PlayerButtonIconStyle.Filled -> Icons.Filled.Headset
+      PlayerButtonIconStyle.Outlined -> Icons.Outlined.Headset
+      PlayerButtonIconStyle.TwoTone -> Icons.TwoTone.Headset
+    }
+
+  fun title(style: PlayerButtonIconStyle): ImageVector =
+    when (style) {
+      PlayerButtonIconStyle.Rounded -> Icons.Rounded.Title
+      PlayerButtonIconStyle.Filled -> Icons.Filled.Title
+      PlayerButtonIconStyle.Outlined -> Icons.Outlined.Title
+      PlayerButtonIconStyle.TwoTone -> Icons.TwoTone.Title
+    }
 }
 
 /**

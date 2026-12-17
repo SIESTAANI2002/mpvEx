@@ -207,13 +207,11 @@
   <string name="player_decoder_software">Software decoding</string>
   <string name="player_decoder_hardware">Hardware decoding</string>
   <string name="player_decoder_hardware_plus">Hardware decoding+</string>
-  <string name="player_hwplus_anime4k_unavailable">Anime4K is unavailable in Hardware decoding+ mode</string>
   <string name="pref_hwplus_features_unavailable">Unavailable while Hardware decoding+ mode is active</string>
   <string name="player_hwplus_enabled">Hardware decoding+ mode enabled</string>
   <string name="player_hwplus_hdr_pq">Hardware decoding+ mode · Current HDR type: HDR10 (PQ)</string>
   <string name="player_hwplus_hdr_hlg">Hardware decoding+ mode · Current HDR type: HLG</string>
   <string name="player_hwplus_hdr_bt2020">Hardware decoding+ mode · Current HDR type: BT.2020</string>
-  <string name="player_hwplus_sdr_hdr_unavailable">Hardware decoding+ mode: SDR-to-HDR enhancement is unavailable</string>
   <string name="player_hwplus_hdr_identifying">Hardware decoding+ mode · Detecting video dynamic range</string>
   <string name="pref_decoder_priority_title">Decoder priority</string>
   <string name="pref_decoder_priority_summary">Use the arrows to set the order tried when playback starts. The decoder control during playback is temporary.</string>
@@ -225,9 +223,9 @@
   <string name="pref_decoder_gpu_next_enable_anyway">Enable Anyway</string>
   <string name="pref_decoder_debanding_title">Debanding</string>
   <string name="pref_decoder_vulkan_title">Use Vulkan</string>
-  <string name="pref_decoder_vulkan_summary">Enable Vulkan rendering on supported devices (may improve performance)</string>
+  <string name="pref_decoder_vulkan_summary">Enable Vulkan rendering on supported devices (uses HW/SW mode for zero-conflict output)</string>
   <string name="pref_decoder_guide_link">Decoder guide</string>
-  <string name="pref_decoder_vulkan_not_supported">Not supported (requires Android 13+ with Vulkan 1.3)</string>
+  <string name="pref_decoder_vulkan_not_supported">Vulkan rendering is not supported on this device</string>
   <string name="pref_decoder_yuv420p_title">Use YUV420P pixel format</string>
   <string name="pref_decoder_yuv420p_summary">May fix black screens on some video codecs, can also improve performance at the cost of quality</string>
   <string name="pref_subtitles">Subtitles</string>
@@ -279,31 +277,7 @@
   <string name="pref_advanced_cleared_fonts_cache">Cleared cached fonts</string>
   <string name="pref_advanced_enable_recently_played_title">Recently Played</string>
   <string name="pref_advanced_enable_recently_played_summary">Track and display recently played videos and playlists</string>
-  <string name="pref_advanced_features_tooltip">Enable experimental or advanced features such as stats page and Anime4K upscaling</string>
-  <string name="pref_anime4k_title">Anime4K upscaling (Experimental)</string>
-  <string name="pref_anime4k_summary">Enable Anime4K upscaling filter</string>
-  <string name="pref_anime4k_guide_link">Anime4K guide</string>
-  <string name="pref_anime4k_incompatibility">Anime4K Incompatibility</string>
-  <string name="pref_anime4k_gpu_next_error">gpu-next is incompatible with Anime4K shaders. When Anime4K is enabled, the app will automatically use the legacy \'gpu\' backend for shader compatibility.</string>
-  <string name="pref_anime4k_cannot_use_with_gpu_next">Cannot use Anime4K when gpu-next is enabled</string>
-  <string name="anime4k_mode_title">Anime4K Presets</string>
-  <string name="anime4k_mode_toast">Anime4K: Preset %1$s</string>
-  <string name="anime4k_quality_title">Anime4K Variants</string>
-  <string name="anime4k_quality_toast">Anime4K Variant: %1$s</string>
-  <!-- Anime4K Modes (Renamed to Presets in UI) -->
-  <string name="anime4k_mode_off">Off</string>
-  <string name="anime4k_mode_a">A</string>
-  <string name="anime4k_mode_b">B</string>
-  <string name="anime4k_mode_c">C</string>
-  <string name="anime4k_mode_a_plus">A+</string>
-  <string name="anime4k_mode_b_plus">B+</string>
-  <string name="anime4k_mode_c_plus">C+</string>
-  <string name="anime4k_mode_artcnn">ArtCNN</string>
-  <string name="anime4k_artcnn_variant_note">ArtCNN uses its own fixed model; the variant setting does not apply.</string>
-  <!-- Anime4K Qualities (Renamed to Mode in UI) -->
-  <string name="anime4k_quality_fast">Fast</string>
-  <string name="anime4k_quality_balanced">Balanced</string>
-  <string name="anime4k_quality_high">High</string>
+  <string name="pref_advanced_features_tooltip">Enable experimental or advanced features such as stats page</string>
   <string name="pref_about_title">About</string>
   <string name="pref_about_summary">Acknowledgments, licenses</string>
   <string name="pref_about_oss_libraries">Libraries</string>
@@ -322,8 +296,8 @@
   <string name="player_sheets_track_title_w_lang" translatable="false">#%d: %s (%s)</string>
   <string name="player_sheets_track_title_wo_lang" translatable="false">#%d: %s</string>
   <string name="player_sheets_track_lang_wo_title" translatable="false">#%d: %s</string>
-  <string name="player_sheets_chapter_title_substitute_subtitle" translatable="false">字幕 #%d</string>
-  <string name="player_sheets_chapter_title_substitute_audio" translatable="false">音轨 #%d</string>
+  <string name="player_sheets_chapter_title_substitute_subtitle" translatable="false">Subtitle #%d</string>
+  <string name="player_sheets_chapter_title_substitute_audio" translatable="false">Audio #%d</string>
   <string name="player_sheets_subtitles_settings_title">Subtitles settings</string>
   <string name="player_sheets_subtitles_color_text">Text</string>
   <string name="player_sheets_subtitles_color_border">Border</string>
@@ -415,7 +389,7 @@
   <string name="show_splash_ovals_on_double_tap_to_seek">Show ripple when double tap seeking</string>
   <string name="show_time_on_double_tap_to_seek">Show seek time</string>
   <string name="player_sheets_frame_navigation_title">Frame Navigation</string>
-  <string name="player_sheets_frame_navigation_snapshot_saved" translatable="false">已保存到 Pictures/mpvSnaps</string>
+  <string name="player_sheets_frame_navigation_snapshot_saved" translatable="false">Saved to Pictures/mpvSnaps</string>
   <string name="player_sheets_frame_navigation_include_subtitles">Include subtitles in snapshot</string>
   <string name="player_sheets_zoom_slider_label">Video Zoom</string>
   <plurals name="seconds">
@@ -437,11 +411,11 @@
   <string name="got_it">Got it</string>
   <string name="general">General</string>
   <string name="not_set_video_default">Not set (will use video default)</string>
-  <string name="pref_subtitle_default_title_preferences">Not set (effects Simplified Chinese subtitles preferred by default)</string>
+  <string name="pref_subtitle_default_title_preferences">Not set (English subtitles preferred by default)</string>
   <string name="enter_language_codes">Enter language codes separated by commas (e.g., eng,jpn,spa)</string>
   <string name="language_codes_placeholder">eng,jpn,spa</string>
   <string name="enter_subtitle_title_preferences">Enter subtitle-title keywords or language codes in priority order, separated by commas. Earlier matches take precedence.</string>
-  <string name="subtitle_title_preferences_placeholder">effects,Simplified,chs,CN,simplified Chinese,ch,zh,Chinese</string>
+  <string name="subtitle_title_preferences_placeholder">eng,en,English</string>
   <string name="pref_audio_channels_auto_safe_desc">Default, safe auto selection</string>
   <string name="pref_audio_channels_auto_desc">Auto selection</string>
   <string name="pref_audio_channels_mono_desc">Downmix to mono</string>
@@ -576,4 +550,51 @@
   <string name="playlist_refresh_success">Playlist refreshed successfully</string>
   <string name="playlist_refresh_error">Failed to refresh playlist: %s</string>
   <string name="playlist_m3u_badge">M3U</string>
+  <string name="player_customize_controls_and_layout">Customize controls &amp; layout</string>
+  <string name="player_customizer_title">Customize Player</string>
+  <string name="player_customizer_tab_style">Button Style</string>
+  <string name="player_customizer_tab_layout">Layout</string>
+  <string name="player_button_style_section">Style</string>
+  <string name="player_button_shape_section">Shape / Pill</string>
+  <string name="player_button_mode_default">Default</string>
+  <string name="player_button_mode_custom">Custom</string>
+  <string name="player_button_presets_section">Designer Presets</string>
+  <string name="player_button_style_glass">Glass</string>
+  <string name="player_button_style_filled">Filled</string>
+  <string name="player_button_style_outline">Outline</string>
+  <string name="player_button_style_neon">Neon</string>
+  <string name="player_button_style_minimal">Minimal</string>
+  <string name="player_button_shape_pill">Pill</string>
+  <string name="player_button_shape_squircle">Squircle</string>
+  <string name="player_button_shape_rounded">Rounded</string>
+  <string name="player_button_shape_square">Square</string>
+  <string name="player_button_icon_style_section">Icon Style</string>
+  <string name="player_button_icon_rounded">Rounded</string>
+  <string name="player_button_icon_filled">Filled</string>
+  <string name="player_button_icon_outlined">Outlined</string>
+  <string name="player_button_icon_twotone">Two-Tone</string>
+  <string name="player_button_icon_size_section">Icon Size</string>
+  <string name="player_button_icon_size_compact">Compact</string>
+  <string name="player_button_icon_size_balanced">Balanced</string>
+  <string name="player_button_icon_size_bold">Bold</string>
+  <string name="player_button_neon_glow_enabled">Neon glow border</string>
+  <string name="player_button_neon_color">Neon color</string>
+  <string name="player_button_neon_intensity">Glow intensity</string>
+  <string name="player_button_fill_color">Fill color</string>
+  <string name="player_button_fill_opacity">Fill opacity</string>
+  <string name="player_button_content_color">Icon &amp; text color</string>
+  <string name="player_button_border_enabled">Show border</string>
+  <string name="player_button_border_width">Border width</string>
+  <string name="player_button_border_color">Border color</string>
+  <string name="player_button_reset_style">Reset to Default</string>
+  <string name="player_button_reset_layout">Reset region</string>
+  <string name="player_button_default_card_title">Synced with %1$s (%2$s)</string>
+  <string name="player_button_default_card_body">Buttons softly adapt to your active Appearance theme and Day/Night mode with zero manual changes. Switch to Custom to unlock Neon glow, shapes, icons, and colors.</string>
+  <string name="player_button_switch_to_custom">Customize Buttons</string>
+  <string name="player_button_mode_day">Day</string>
+  <string name="player_button_mode_night">Night</string>
+  <string name="pref_layout_top_right_short">Top Right</string>
+  <string name="pref_layout_bottom_left_short">Bottom Left</string>
+  <string name="pref_layout_bottom_right_short">Bottom Right</string>
+  <string name="pref_layout_portrait_bottom_short">Portrait</string>
 </resources>

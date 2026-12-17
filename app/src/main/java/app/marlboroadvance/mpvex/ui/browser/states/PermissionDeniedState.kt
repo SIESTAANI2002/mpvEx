@@ -131,7 +131,7 @@ fun PermissionDeniedState(
 
         // Title
         Text(
-          text = "存储访问权限请求",
+          text = "Storage Access Required",
           style = MaterialTheme.typography.headlineMedium,
           fontWeight = FontWeight.Bold,
           textAlign = TextAlign.Center,
@@ -156,12 +156,12 @@ fun PermissionDeniedState(
             Text(
               text = if (isPlayStoreBuild) {
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                  "mpvEx 需要“照片和视频”权限来访问和播放您存储在设备上的视频文件。"
+                  "mpvEx requires \"Photos and Videos\" permission to access and play video files stored on your device."
                 } else {
-                  "mpvEx 需要“存储”权限来访问和播放您存储在设备上的媒体文件。"
+                  "mpvEx requires \"Storage\" permission to access and play media files stored on your device."
                 }
               } else {
-                "mpvEx 需要“所有文件访问”权限来发现您设备上的媒体和字幕文件，这是由于 Android 11 及更高版本的安全策略变更。"
+                "mpvEx requires \"All Files Access\" permission to discover media and subtitle files on your device due to security policy changes in Android 11 and later."
               },
               style = MaterialTheme.typography.bodyLarge,
               color = MaterialTheme.colorScheme.onSurface,
@@ -203,7 +203,7 @@ fun PermissionDeniedState(
           shape = RoundedCornerShape(16.dp),
         ) {
           Text(
-            text = "允许访问",
+            text = "Allow Access",
             style = MaterialTheme.typography.titleMedium,
             fontWeight = FontWeight.SemiBold,
           )
@@ -222,7 +222,7 @@ fun PermissionDeniedState(
           )
           Spacer(modifier = Modifier.width(6.dp))
           Text(
-            text = "为什么要显示这个？",
+            text = "Why am I seeing this?",
             style = MaterialTheme.typography.bodyMedium,
             fontWeight = FontWeight.Medium,
           )
@@ -249,7 +249,7 @@ fun PermissionDeniedState(
       },
       title = {
         Text(
-          text = "为什么需要这个权限",
+          text = "Why this permission is needed",
           style = MaterialTheme.typography.headlineSmall,
           fontWeight = FontWeight.Bold,
         )
@@ -265,56 +265,56 @@ fun PermissionDeniedState(
           if (isPlayStoreBuild) {
             // Play Store build explanation
             Text(
-              text = "mpvEx 需要访问您的视频文件来提供其作为媒体播放器的核心功能。",
+              text = "mpvEx needs access to your video files to provide its core functionality as a media player.",
               style = MaterialTheme.typography.bodyMedium,
               color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
 
             Text(
               text = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                "在 Android 13 及更高版本上，此权限允许应用程序从您设备的存储中读取视频文件，包括下载、电影和 DCIM 文件夹。"
+                "On Android 13 and later, this permission allows the app to read video files from your device's storage, including Downloads, Movies, and DCIM folders."
               } else {
-                "此权限允许应用程序从您设备的存储中读取媒体文件以播放视频和音频。"
+                "This permission allows the app to read media files from your device's storage to play videos and audio."
               },
               style = MaterialTheme.typography.bodyMedium,
               color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
 
             Text(
-              text = "该权限仅用于：",
+              text = "This permission is only used to:",
               style = MaterialTheme.typography.bodyMedium,
               color = MaterialTheme.colorScheme.onSurfaceVariant,
               fontWeight = FontWeight.Medium,
             )
 
             Text(
-              text = "• 发现和显示您的视频文件\n• 播放媒体内容\n• 加载字幕文件",
+              text = "• Discover and display your video files\n• Play media content\n• Load subtitle files",
               style = MaterialTheme.typography.bodyMedium,
               color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
           } else {
             // Standard build explanation
             Text(
-              text = "mpvEx 一直需要存储访问权限，因为它对于应用程序在您的设备上查找所有媒体和字幕文件至关重要，包括系统不支持的文件。",
+              text = "mpvEx has always required storage access because it is essential for the app to find all media and subtitle files on your device, including formats not natively supported by the system.",
               style = MaterialTheme.typography.bodyMedium,
               color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
 
             Text(
-              text = "然而，由于安全策略的变更，针对 Android 11 及更高版本构建的应用程序现在需要附加权限才能继续访问相同的内容。",
+              text = "However, due to security policy changes, apps targeting Android 11 and later now require an additional permission to continue accessing the same content.",
               style = MaterialTheme.typography.bodyMedium,
               color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
 
             Text(
-              text = "请知悉，此权限仅用于自动发现您设备上的媒体/字幕文件，不会让我们以任何方式访问其他应用程序存储的私有数据文件。",
+              text = "Please note that this permission is strictly used to automatically discover media and subtitle files on your device and does not allow access to private data files stored by other apps.",
               style = MaterialTheme.typography.bodyMedium,
               color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
           }
 
           Text(
-            text = "mpvEx 是一个开源项目。您可以通过访问我们的 GitHub 仓库来查看源代码并验证权限的使用情况：",
+            text = "mpvEx is an open-source project. You can review the source code and verify how permissions are used by visiting our GitHub repository:",
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
           )
@@ -356,7 +356,7 @@ fun PermissionDeniedState(
           )
 
           Text(
-            text = "请放心，您的隐私是我们的首要关注点。我们不会将您的文件用于其他目的，也不会将其传输或存储到我们的服务器。您的文件安全地保存在您的设备上。",
+            text = "Rest assured, your privacy is our top priority. We do not use your files for any other purpose, nor do we transmit or store them on any server. Your files remain safely on your device.",
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             fontWeight = FontWeight.Medium,

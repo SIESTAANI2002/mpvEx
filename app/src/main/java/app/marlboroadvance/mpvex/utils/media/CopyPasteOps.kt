@@ -123,7 +123,7 @@ object CopyPasteOps {
       try {
         // Validate inputs
         if (videos.isEmpty()) {
-          return@withContext Result.failure(IllegalArgumentException("没有要复制的文件"))
+          return@withContext Result.failure(IllegalArgumentException("No files to copy"))
         }
 
         val copiedFilePaths =
@@ -134,7 +134,7 @@ object CopyPasteOps {
             val destDir =
               prepareDestinationDirectory(destinationPath)
                 ?: return@withContext Result.failure(
-                  IOException("创建目标目录失败: $destinationPath"),
+                  IOException("Failed to create destination directory: $destinationPath"),
                 )
 
             // Filter valid source files
@@ -154,7 +154,7 @@ object CopyPasteOps {
 
             if (validVideos.isEmpty()) {
               return@withContext Result.failure(
-                IllegalArgumentException("没有有效的文件可复制"),
+                IllegalArgumentException("No valid files to copy"),
               )
             }
 
@@ -162,7 +162,7 @@ object CopyPasteOps {
             val totalBytes = validVideos.sumOf { it.size }
             if (!hasEnoughDiskSpace(destDir, totalBytes)) {
               return@withContext Result.failure(
-                IOException("磁盘空间不足。需要: ${formatBytes(totalBytes)}"),
+                IOException("Insufficient disk space. Required: ${formatBytes(totalBytes)}"),
               )
             }
 
@@ -179,7 +179,7 @@ object CopyPasteOps {
         Log.e(TAG, "Copy operation failed: ${e.message}", e)
         _operationProgress.value =
           _operationProgress.value.copy(
-            error = e.message ?: "发生未知错误",
+            error = e.message ?: "An unknown error occurred",
           )
         Result.failure(e)
       }
@@ -201,7 +201,7 @@ object CopyPasteOps {
       try {
         // Validate inputs
         if (videos.isEmpty()) {
-          return@withContext Result.failure(IllegalArgumentException("没有要移动的文件"))
+          return@withContext Result.failure(IllegalArgumentException("No files to move"))
         }
 
         val movedFilePaths =
@@ -212,7 +212,7 @@ object CopyPasteOps {
             val destDir =
               prepareDestinationDirectory(destinationPath)
                 ?: return@withContext Result.failure(
-                  IOException("创建目标目录失败: $destinationPath"),
+                  IOException("Failed to create destination directory: $destinationPath"),
                 )
 
             // Filter valid source files
@@ -232,7 +232,7 @@ object CopyPasteOps {
 
             if (validVideos.isEmpty()) {
               return@withContext Result.failure(
-                IllegalArgumentException("没有有效的文件可移动"),
+                IllegalArgumentException("No valid files to move"),
               )
             }
 
@@ -260,7 +260,7 @@ object CopyPasteOps {
         Log.e(TAG, "Move operation failed: ${e.message}", e)
         _operationProgress.value =
           _operationProgress.value.copy(
-            error = e.message ?: "发生未知错误",
+            error = e.message ?: "An unknown error occurred",
           )
         Result.failure(e)
       }
@@ -277,7 +277,7 @@ object CopyPasteOps {
     withContext(Dispatchers.IO) {
       try {
         if (videos.isEmpty()) {
-          return@withContext Result.failure(IllegalArgumentException("没有要复制的文件"))
+          return@withContext Result.failure(IllegalArgumentException("No files to copy"))
         }
 
         resetOperation()
@@ -289,7 +289,7 @@ object CopyPasteOps {
         Log.e(TAG, "Copy (tree) failed: ${e.message}", e)
         _operationProgress.value =
           _operationProgress.value.copy(
-            error = e.message ?: "发生未知错误",
+            error = e.message ?: "An unknown error occurred",
           )
         Result.failure(e)
       }
@@ -306,7 +306,7 @@ object CopyPasteOps {
     withContext(Dispatchers.IO) {
       try {
         if (videos.isEmpty()) {
-          return@withContext Result.failure(IllegalArgumentException("没有要移动的文件"))
+          return@withContext Result.failure(IllegalArgumentException("No files to move"))
         }
 
         resetOperation()
@@ -316,7 +316,7 @@ object CopyPasteOps {
         checkCancellation()
         val (deleted, failed) = PermissionUtils.StorageOps.deleteVideos(context, videos)
         if (deleted != videos.size || failed > 0) {
-          throw IOException("移动后删除源文件失败: 已删除=$deleted, 失败=$failed")
+          throw IOException("Failed to delete source files after move: deleted=$deleted, failed=$failed")
         }
 
         val historyUpdates = mutableListOf<Pair<String, String>>()
@@ -337,7 +337,7 @@ object CopyPasteOps {
         Log.e(TAG, "Move (tree) failed: ${e.message}", e)
         _operationProgress.value =
           _operationProgress.value.copy(
-            error = e.message ?: "发生未知错误",
+            error = e.message ?: "An unknown error occurred",
           )
         Result.failure(e)
       }
@@ -532,7 +532,7 @@ object CopyPasteOps {
       }
 
     if (validVideos.isEmpty()) {
-      throw IllegalArgumentException("没有有效的文件可复制")
+      throw IllegalArgumentException("No valid files to copy")
     }
 
     val totalBytes = validVideos.sumOf { it.size.coerceAtLeast(0L) }

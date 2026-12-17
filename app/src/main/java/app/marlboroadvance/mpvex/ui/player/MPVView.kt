@@ -7,17 +7,17 @@ import android.util.Log
 
 import android.view.KeyCharacterMap
 import android.view.KeyEvent
+import android.view.SurfaceHolder
 import app.marlboroadvance.mpvex.preferences.AdvancedPreferences
 import app.marlboroadvance.mpvex.preferences.AudioPreferences
 import app.marlboroadvance.mpvex.preferences.DecoderPreferences
 import app.marlboroadvance.mpvex.preferences.PlayerPreferences
 import app.marlboroadvance.mpvex.preferences.SubtitlesPreferences
-import app.marlboroadvance.mpvex.domain.anime4k.Anime4KManager
 import app.marlboroadvance.mpvex.domain.hdr.HdrToysManager
+import app.marlboroadvance.mpvex.domain.hdr.HdrToysProfile
 import app.marlboroadvance.mpvex.ui.player.PlayerActivity.Companion.TAG
 import app.marlboroadvance.mpvex.ui.player.controls.components.panels.toColorHexString
 import `is`.xyz.mpv.BaseMPVView
-import `is`.xyz.mpv.KeyMapping
 import `is`.xyz.mpv.MPVLib
 import org.koin.core.component.KoinComponent
 import org.koin.core.component.inject
@@ -33,17 +33,74 @@ class MPVView(
   private val decoderPreferences: DecoderPreferences by inject()
   private val advancedPreferences: AdvancedPreferences by inject()
   private val subtitlesPreferences: SubtitlesPreferences by inject()
-  private val anime4kManager: Anime4KManager by inject()
   private val hdrToysManager: HdrToysManager by inject()
-  private val anime4kSafetyController = Anime4KSafetyController()
-  private val framePressureTracker = FramePressureTracker()
   private var appliedShaderChain: String? = null
   private var hardwarePlusHdrShaderPaths: List<String> = emptyList()
+  private var sdrBoostShaderPaths: List<String> = emptyList()
+  private var isLinearHdrPipelineActive: Boolean = false
+  private var isSurfaceAttached: Boolean = false
+  private var lastSurfaceWidth: Int = 0
+  private var lastSurfaceHeight: Int = 0
+  private var pausedRedrawRunnable: Runnable? = null
 
   var isExiting = false
   var decoderOverride: Decoder? = null
+  var requestedDecoder: Decoder = Decoder.Auto
+    private set
   var activeDecoder: Decoder = Decoder.HWPlus
     private set
+
+  fun updateDecoderState(requested: Decoder, active: Decoder) {
+    requestedDecoder = requested
+    activeDecoder = active
+  }
+
+  override fun surfaceCreated(holder: SurfaceHolder) {
+    isSurfaceAttached = true
+    super.surfaceCreated(holder)
+  }
+
+  override fun surfaceChanged(
+    holder: SurfaceHolder,
+    format: Int,
+    width: Int,
+    height: Int,
+  ) {
+    super.surfaceChanged(holder, format, width, height)
+    if (width <= 0 || height <= 0) return
+    val sizeChanged = width != lastSurfaceWidth || height != lastSurfaceHeight
+    lastSurfaceWidth = width
+    lastSurfaceHeight = height
+    if (!sizeChanged || !isSurfaceAttached || isExiting) return
+
+    pausedRedrawRunnable?.let { removeCallbacks(it) }
+    val runnable =
+      Runnable {
+        if (!isSurfaceAttached || isExiting) return@Runnable
+        runCatching {
+          MPVLib.setPropertyString("android-surface-size", "${width}x${height}")
+          if (MPVLib.getPropertyBoolean("pause") == true) {
+            val basePanscan = MPVLib.getPropertyDouble("panscan") ?: 0.0
+            val nudged = if (basePanscan >= 0.9999) basePanscan - 0.0001 else basePanscan + 0.0001
+            MPVLib.setPropertyDouble("panscan", nudged)
+            postOnAnimation {
+              if (isSurfaceAttached && !isExiting) {
+                runCatching { MPVLib.setPropertyDouble("panscan", basePanscan) }
+              }
+            }
+          }
+        }
+      }
+    pausedRedrawRunnable = runnable
+    postOnAnimation(runnable)
+  }
+
+  override fun surfaceDestroyed(holder: SurfaceHolder) {
+    isSurfaceAttached = false
+    pausedRedrawRunnable?.let { removeCallbacks(it) }
+    pausedRedrawRunnable = null
+    super.surfaceDestroyed(holder)
+  }
 
   /**
    * Stop SurfaceView callbacks before asking mpv to quit. Leaving the callback
@@ -51,6 +108,9 @@ class MPVView(
    * has started, which can access already-destroyed GPU mutexes.
    */
   fun detachSurfaceForDecoderRestart() {
+    isSurfaceAttached = false
+    pausedRedrawRunnable?.let { removeCallbacks(it) }
+    pausedRedrawRunnable = null
     holder.removeCallback(this)
     runCatching {
       MPVLib.setPropertyString("vo", "null")
@@ -124,23 +184,24 @@ class MPVView(
     isExiting = false
     appliedShaderChain = null
     hardwarePlusHdrShaderPaths = emptyList()
+    sdrBoostShaderPaths = emptyList()
     val profile = decoderPreferences.profile.get()
     MPVLib.setOptionString("profile", profile)
     val priority = decoderPreferences.decoderPriority.get()
-    activeDecoder = decoderOverride ?: priority.firstOrNull() ?: Decoder.HWPlus
+    val vulkanSupported = VulkanCapabilities.isDeviceSupported(context)
+    val vulkanRequested = vulkanSupported && decoderPreferences.useVulkan.get()
+    requestedDecoder = decoderOverride ?: Decoder.Auto
+    activeDecoder = resolveEffectiveDecoder(requestedDecoder, priority, vulkanActive = vulkanRequested)
     val hardwarePlusMode = activeDecoder == Decoder.HWPlus
-    val linearHdrSupported = VulkanCapabilities.isDeviceSupported(context)
-    val anime4kActive =
-      !hardwarePlusMode && decoderPreferences.enableAnime4K.get() && decoderPreferences.anime4kMode.get() != "OFF"
     val backend =
       selectRendererBackend(
         gpuNextEnabled = decoderPreferences.gpuNext.get(),
         vulkanEnabled = decoderPreferences.useVulkan.get(),
-        vulkanSupported = linearHdrSupported,
-        anime4kActive = anime4kActive,
-        hdrActive = linearHdrSupported,
+        vulkanSupported = vulkanSupported,
         hardwarePlusMode = hardwarePlusMode,
       )
+    isLinearHdrPipelineActive =
+      !hardwarePlusMode && backend.videoOutput == "gpu-next" && backend.gpuApi == "vulkan"
     setVo(backend.videoOutput)
     MPVLib.setOptionString("gpu-api", backend.gpuApi)
     MPVLib.setOptionString("gpu-context", backend.gpuContext)
@@ -148,22 +209,22 @@ class MPVView(
     if (hardwarePlusMode) {
       applyHardwarePlusHdrOutputOptions(VideoHdrType.UNKNOWN, runtime = false)
     } else {
-      val hdrPipelineReady = backend.videoOutput == "gpu-next" && backend.gpuApi == "vulkan"
       applyLinearHdrOutputOptions(
-        pipelineReady = hdrPipelineReady,
+        pipelineReady = isLinearHdrPipelineActive,
         // The source is still unknown here. Enabling inverse tone mapping before
         // detecting SDR can make the first HDR frames appear washed out.
         boostSdrToHdr = false,
       )
     }
 
-    // HW+ is a distinct zero-copy/OpenGL mode. The regular renderer must not try
-    // mediacodec first, otherwise Vulkan silently turns the selection into a copy path.
+    // HW+ is a distinct zero-copy/OpenGL mode. When Vulkan is enabled or non-HW+
+    // is active, omit zero-copy mediacodec from fallback so Vulkan/GPU contexts stay aligned.
     MPVLib.setOptionString(
       "hwdec",
       initialHwdecValue(
         selectedDecoder = decoderOverride,
         decoderPriority = priority,
+        vulkanActive = vulkanRequested && !hardwarePlusMode,
       ),
     )
     MPVLib.setOptionString("hwdec-codecs", "all")
@@ -171,12 +232,22 @@ class MPVView(
     if (decoderPreferences.useYUV420P.get()) {
       MPVLib.setOptionString("vf", "format=yuv420p")
     }
-    
+
+    // Smooth playback defaults: avoid CPU film-grain overhead, keep A/V synced cleanly,
+    // allow frame dropping on slow frames, and buffer readahead smoothly.
+    MPVLib.setOptionString("video-sync", "audio")
+    MPVLib.setOptionString("framedrop", "vo")
+    MPVLib.setOptionString("interpolation", "no")
+    MPVLib.setOptionString("vd-lavc-dr", "yes")
+    MPVLib.setOptionString("vd-lavc-film-grain", "auto")
+    MPVLib.setOptionString("cache", "yes")
+    MPVLib.setOptionString("demuxer-readahead-secs", "10")
+
     // Cap demuxer cache for mobile to prevent memory issues
     val cacheMegs = if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O_MR1) 64 else 32
     MPVLib.setOptionString("demuxer-max-bytes", "${cacheMegs * 1024 * 1024}")
     MPVLib.setOptionString("demuxer-max-back-bytes", "${cacheMegs * 1024 * 1024}")
-    
+
     val logLevel = if (advancedPreferences.verboseLogging.get()) "v" else "warn"
     MPVLib.setOptionString("msg-level", "all=$logLevel")
 
@@ -195,7 +266,6 @@ class MPVView(
     }
 
     MPVLib.setOptionString("speed", playerPreferences.defaultSpeed.get().toString())
-    MPVLib.setOptionString("vd-lavc-film-grain", "cpu")
 
     // Apply the saved aspect ratio before mpv loads the first file. PlayerActivity
     // reapplies it after FILE_LOADED as well, because some containers reset video
@@ -257,13 +327,56 @@ class MPVView(
     }
   }
 
+  private val keyMapping: Map<Int, String> = mapOf(
+    KeyEvent.KEYCODE_SPACE to "SPACE",
+    KeyEvent.KEYCODE_ENTER to "ENTER",
+    KeyEvent.KEYCODE_NUMPAD_ENTER to "KP_ENTER",
+    KeyEvent.KEYCODE_DPAD_CENTER to "ENTER",
+    KeyEvent.KEYCODE_DPAD_UP to "UP",
+    KeyEvent.KEYCODE_DPAD_DOWN to "DOWN",
+    KeyEvent.KEYCODE_DPAD_LEFT to "LEFT",
+    KeyEvent.KEYCODE_DPAD_RIGHT to "RIGHT",
+    KeyEvent.KEYCODE_ESCAPE to "ESC",
+    KeyEvent.KEYCODE_DEL to "BS",
+    KeyEvent.KEYCODE_FORWARD_DEL to "DEL",
+    KeyEvent.KEYCODE_TAB to "TAB",
+    KeyEvent.KEYCODE_INSERT to "INS",
+    KeyEvent.KEYCODE_MOVE_HOME to "HOME",
+    KeyEvent.KEYCODE_MOVE_END to "END",
+    KeyEvent.KEYCODE_PAGE_UP to "PGUP",
+    KeyEvent.KEYCODE_PAGE_DOWN to "PGDWN",
+    KeyEvent.KEYCODE_MEDIA_PLAY to "PLAYONLY",
+    KeyEvent.KEYCODE_MEDIA_PAUSE to "PAUSEONLY",
+    KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE to "PLAYPAUSE",
+    KeyEvent.KEYCODE_MEDIA_STOP to "STOP",
+    KeyEvent.KEYCODE_MEDIA_NEXT to "NEXT",
+    KeyEvent.KEYCODE_MEDIA_PREVIOUS to "PREV",
+    KeyEvent.KEYCODE_MEDIA_REWIND to "REWIND",
+    KeyEvent.KEYCODE_MEDIA_FAST_FORWARD to "FORWARD",
+    KeyEvent.KEYCODE_VOLUME_UP to "VOLUME_UP",
+    KeyEvent.KEYCODE_VOLUME_DOWN to "VOLUME_DOWN",
+    KeyEvent.KEYCODE_VOLUME_MUTE to "MUTE",
+    KeyEvent.KEYCODE_F1 to "F1",
+    KeyEvent.KEYCODE_F2 to "F2",
+    KeyEvent.KEYCODE_F3 to "F3",
+    KeyEvent.KEYCODE_F4 to "F4",
+    KeyEvent.KEYCODE_F5 to "F5",
+    KeyEvent.KEYCODE_F6 to "F6",
+    KeyEvent.KEYCODE_F7 to "F7",
+    KeyEvent.KEYCODE_F8 to "F8",
+    KeyEvent.KEYCODE_F9 to "F9",
+    KeyEvent.KEYCODE_F10 to "F10",
+    KeyEvent.KEYCODE_F11 to "F11",
+    KeyEvent.KEYCODE_F12 to "F12",
+  )
+
   @Suppress("ReturnCount", "DEPRECATION")
   fun onKey(event: KeyEvent): Boolean {
     if (event.action == KeyEvent.ACTION_MULTIPLE || KeyEvent.isModifierKey(event.keyCode)) {
       return false
     }
 
-    var mapped = KeyMapping[event.keyCode]
+    var mapped: String? = keyMapping[event.keyCode]
     if (mapped == null) {
       // Fallback to produced glyph
       if (!event.isPrintingKey) {
@@ -417,60 +530,15 @@ class MPVView(
   }
 
 
-  fun applyAnime4KShaders() {
+  private fun currentBackend(): RendererBackend {
     val hardwarePlusMode = activeDecoder == Decoder.HWPlus
-    val linearHdrSupported = VulkanCapabilities.isDeviceSupported(context)
-    val backend =
-      selectRendererBackend(
-        gpuNextEnabled = decoderPreferences.gpuNext.get(),
-        vulkanEnabled = decoderPreferences.useVulkan.get(),
-        vulkanSupported = linearHdrSupported,
-        anime4kActive =
-          !hardwarePlusMode && decoderPreferences.enableAnime4K.get() && decoderPreferences.anime4kMode.get() != "OFF",
-        hdrActive = linearHdrSupported,
-        hardwarePlusMode = hardwarePlusMode,
-      )
-    applyShaderStack(backend, runtime = true)
-  }
-
-  fun resetAnime4KSafety() {
-    anime4kSafetyController.reset()
-    framePressureTracker.reset()
-  }
-
-  fun isAnime4KConfigured(): Boolean =
-    activeDecoder != Decoder.HWPlus &&
-      decoderPreferences.enableAnime4K.get() &&
-      decoderPreferences.anime4kMode.get() != Anime4KManager.Mode.OFF.name
-
-  fun refreshAnime4KSafety(thermalPressure: ThermalPressure) {
-    if (!isAnime4KConfigured()) return
-    val highResolution = isCurrentVideoHighResolution()
-    val previousLevel = anime4kSafetyController.level
-    val preferredSelection = preferredAnime4KSelection()
-    val previousSelection =
-      effectiveAnime4KSelection(
-        preferredSelection,
-        if (highResolution) Anime4KGuardLevel.DISABLED else previousLevel,
-      )
-    val framePressure = framePressureTracker.sample(readFrameCounters())
-    val currentLevel =
-      anime4kSafetyController.update(
-        highResolution = highResolution,
-        thermalPressure = thermalPressure,
-        framePressure = framePressure,
-      )
-    if (currentLevel != previousLevel) {
-      Log.i(TAG, "Anime4K safety level changed: $previousLevel -> $currentLevel")
-    }
-    val currentSelection =
-      effectiveAnime4KSelection(
-        preferredSelection,
-        if (highResolution) Anime4KGuardLevel.DISABLED else currentLevel,
-      )
-    if (currentSelection != previousSelection) {
-      applyAnime4KShaders()
-    }
+    val vulkanSupported = VulkanCapabilities.isDeviceSupported(context)
+    return selectRendererBackend(
+      gpuNextEnabled = decoderPreferences.gpuNext.get(),
+      vulkanEnabled = decoderPreferences.useVulkan.get(),
+      vulkanSupported = vulkanSupported,
+      hardwarePlusMode = hardwarePlusMode,
+    )
   }
 
   private fun applyShaderStack(
@@ -478,8 +546,10 @@ class MPVView(
     runtime: Boolean,
   ) {
     runCatching {
-      val animeShaderPaths = anime4kShaderPaths(backend)
-      val shaderChain = (animeShaderPaths + hardwarePlusHdrShaderPaths).joinToString(":")
+      val shaderChain =
+        (hardwarePlusHdrShaderPaths + sdrBoostShaderPaths)
+          .distinct()
+          .joinToString(":")
       if (runtime && shaderChain == appliedShaderChain) return@runCatching
       if (runtime) {
         MPVLib.setPropertyString("glsl-shaders", shaderChain)
@@ -503,7 +573,13 @@ class MPVView(
   fun applyHardwarePlusHdrForSource(sourceType: VideoHdrType) {
     if (activeDecoder != Decoder.HWPlus) return
     val profile = sourceType.hdrToysProfile
-    hardwarePlusHdrShaderPaths = profile?.let(hdrToysManager::getShaderPaths).orEmpty()
+    hardwarePlusHdrShaderPaths =
+      if (sourceType.dynamicRange == VideoDynamicRange.HDR) {
+        sdrBoostShaderPaths = emptyList()
+        profile?.let(hdrToysManager::getShaderPaths).orEmpty()
+      } else {
+        emptyList()
+      }
     applyHardwarePlusHdrOutputOptions(sourceType, runtime = true)
     applyShaderStack(
       backend = RendererBackend(if (decoderPreferences.gpuNext.get()) "gpu-next" else "gpu", "opengl", "android"),
@@ -511,49 +587,22 @@ class MPVView(
     )
   }
 
-  private fun anime4kShaderPaths(backend: RendererBackend): List<String> {
-    if (activeDecoder == Decoder.HWPlus) return emptyList()
-    if (!decoderPreferences.enableAnime4K.get()) return emptyList()
-    if (backend.videoOutput == "gpu-next" && backend.gpuApi != "vulkan") return emptyList()
-    if (!anime4kManager.initialize()) return emptyList()
-
-    val guardLevel =
-      if (isCurrentVideoHighResolution()) Anime4KGuardLevel.DISABLED else anime4kSafetyController.level
-    val selection = effectiveAnime4KSelection(preferredAnime4KSelection(), guardLevel)
-    if (selection.mode == Anime4KManager.Mode.OFF) return emptyList()
-    val shaderChain = anime4kManager.getShaderChain(selection.mode, selection.quality)
-    if (shaderChain.isEmpty()) return emptyList()
-
-    if (backend.gpuApi == "opengl") {
-      MPVLib.setOptionString("opengl-pbo", "yes")
-      MPVLib.setOptionString("opengl-early-flush", "no")
+  fun applySdrHdrBoost(enabled: Boolean, sourceType: VideoHdrType) {
+    val shouldEnable = enabled && sourceType.dynamicRange != VideoDynamicRange.HDR
+    if (isLinearHdrPipelineActive) {
+      if (sdrBoostShaderPaths.isNotEmpty()) {
+        sdrBoostShaderPaths = emptyList()
+        applyShaderStack(currentBackend(), runtime = true)
+      }
+      applySdrHdrBoostProperty(shouldEnable)
+    } else {
+      sdrBoostShaderPaths =
+        if (shouldEnable) {
+          hdrToysManager.getShaderPaths(HdrToysProfile.SDR_TO_HDR)
+        } else {
+          emptyList()
+        }
+      applyShaderStack(currentBackend(), runtime = true)
     }
-    MPVLib.setOptionString("vd-lavc-dr", "yes")
-    return shaderChain.split(":")
   }
-
-  private fun preferredAnime4KSelection(): Anime4KSelection =
-    Anime4KSelection(
-      mode =
-        runCatching { Anime4KManager.Mode.valueOf(decoderPreferences.anime4kMode.get()) }
-          .getOrDefault(Anime4KManager.Mode.OFF),
-      quality =
-        runCatching { Anime4KManager.Quality.valueOf(decoderPreferences.anime4kQuality.get()) }
-          .getOrDefault(Anime4KManager.Quality.BALANCED),
-    )
-
-  private fun isCurrentVideoHighResolution(): Boolean =
-    isAnime4KHighResolution(
-      width = MPVLib.getPropertyInt("video-params/w") ?: 0,
-      height = MPVLib.getPropertyInt("video-params/h") ?: 0,
-    )
-
-  private fun readFrameCounters(): FrameCounters =
-    FrameCounters(
-      dropped =
-        (MPVLib.getPropertyInt("frame-drop-count") ?: 0) +
-          (MPVLib.getPropertyInt("decoder-frame-drop-count") ?: 0),
-      delayed = MPVLib.getPropertyInt("vo-delayed-frame-count") ?: 0,
-      mistimed = MPVLib.getPropertyInt("mistimed-frame-count") ?: 0,
-    )
 }

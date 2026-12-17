@@ -130,7 +130,7 @@ object PlayerControlsPreferencesScreen : Screen {
         ) {
           // Landscape Controls Section
           item {
-            PreferenceSectionHeader(title = "横屏控制")
+            PreferenceSectionHeader(title = "Landscape Controls")
           }
           
           item {
@@ -167,7 +167,7 @@ object PlayerControlsPreferencesScreen : Screen {
           
           // Portrait Controls Section
           item {
-            PreferenceSectionHeader(title = "竖屏控制")
+            PreferenceSectionHeader(title = "Portrait Controls")
           }
 
           item {
@@ -186,7 +186,7 @@ object PlayerControlsPreferencesScreen : Screen {
           
           // Seekbar Section
           item {
-            PreferenceSectionHeader(title = "进度条样式")
+            PreferenceSectionHeader(title = "Seekbar Style")
           }
 
           item {
@@ -217,9 +217,25 @@ object PlayerControlsPreferencesScreen : Screen {
             }
           }
           
+          // Button Style & Pill Section
+          item {
+            PreferenceSectionHeader(title = "Button Style & Pill")
+          }
+
+          item {
+            PreferenceCard {
+              Box(modifier = Modifier.padding(16.dp)) {
+                app.marlboroadvance.mpvex.ui.player.controls.components.PlayerButtonStyleEditorContent(
+                  appearancePreferences = appearancePrefs,
+                  showLivePreview = true,
+                )
+              }
+            }
+          }
+
           // Appearance Section
           item {
-            PreferenceSectionHeader(title = "外观")
+            PreferenceSectionHeader(title = "Appearance")
           }
           
           item {
@@ -262,7 +278,7 @@ object PlayerControlsPreferencesScreen : Screen {
                 values = predefinedTimeValues + listOf(-1),
                 valueToText = { value ->
                   if (value == -1) {
-                    AnnotatedString("自定义")
+                    AnnotatedString("Custom")
                   } else {
                     AnnotatedString("$value ms")
                   }
@@ -271,7 +287,7 @@ object PlayerControlsPreferencesScreen : Screen {
                 summary = {
                   Text(
                     text = if (isCustomTimeValue) {
-                      "自定义 ($playerTimeToDisappear ms)"
+                      "Custom ($playerTimeToDisappear ms)"
                     } else {
                       "$playerTimeToDisappear ms"
                     },
@@ -291,13 +307,13 @@ object PlayerControlsPreferencesScreen : Screen {
                       .verticalScroll(rememberScrollState()),
                   ) {
                     Text(
-                      text = "以毫秒为单位输入自定义隐藏时间",
+                      text = "Enter custom hide delay in milliseconds",
                       modifier = Modifier.padding(bottom = 8.dp),
                     )
                     OutlinedTextField(
                       value = customTimeValue,
                       onValueChange = { customTimeValue = it },
-                      label = { Text("毫秒") },
+                      label = { Text("ms") },
                       keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                       modifier = Modifier.fillMaxWidth(),
                       singleLine = true,
@@ -355,7 +371,7 @@ object PlayerControlsPreferencesScreen : Screen {
       IconButton(onClick = onClick) {
         Icon(
           imageVector = Icons.Outlined.Edit,
-          contentDescription = "编辑$title",
+          contentDescription = "Edit $title",
           tint = MaterialTheme.colorScheme.onSurfaceVariant,
         )
       }

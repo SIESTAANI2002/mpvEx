@@ -77,7 +77,7 @@ fun BrowserBottomBar(
         ) {
           Icon(
             Icons.Filled.ContentCopy, 
-            contentDescription = "复制",
+            contentDescription = "Copy",
             modifier = Modifier.size(24.dp)
           )
         }
@@ -93,7 +93,7 @@ fun BrowserBottomBar(
         ) {
           Icon(
             Icons.AutoMirrored.Filled.DriveFileMove, 
-            contentDescription = "移动",
+            contentDescription = "Move",
             modifier = Modifier.size(24.dp)
           )
         }
@@ -109,7 +109,7 @@ fun BrowserBottomBar(
         ) {
           Icon(
             Icons.Filled.DriveFileRenameOutline, 
-            contentDescription = "重命名",
+            contentDescription = "Rename",
             modifier = Modifier.size(24.dp)
           )
         }
@@ -122,7 +122,7 @@ fun BrowserBottomBar(
         ) {
           Icon(
             Icons.AutoMirrored.Filled.PlaylistAdd, 
-            contentDescription = "添加到播放列表",
+            contentDescription = "Add to playlist",
             modifier = Modifier.size(24.dp)
           )
         }
@@ -138,7 +138,7 @@ fun BrowserBottomBar(
         ) {
           Icon(
             Icons.Filled.Delete, 
-            contentDescription = "删除",
+            contentDescription = "Delete",
             modifier = Modifier.size(24.dp)
           )
         }

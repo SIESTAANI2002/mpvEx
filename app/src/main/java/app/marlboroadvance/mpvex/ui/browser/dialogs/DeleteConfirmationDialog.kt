@@ -40,7 +40,7 @@ fun DeleteConfirmationDialog(
     onDismissRequest = onDismiss,
     title = {
       Text(
-        text = "删除 $itemCount 个$itemText？",
+        text = "Delete $itemCount $itemText?",
         style = MaterialTheme.typography.headlineMedium,
         fontWeight = FontWeight.Bold,
       )
@@ -58,7 +58,7 @@ fun DeleteConfirmationDialog(
           modifier = Modifier.fillMaxWidth(),
         ) {
           Text(
-            text = "此操作无法撤销，所选的 $itemCount 个项目将被永久删除。",
+            text = "This action cannot be undone. The selected $itemCount item(s) will be permanently deleted.",
             style = MaterialTheme.typography.bodyLarge,
             fontWeight = FontWeight.Medium,
             color = MaterialTheme.colorScheme.onErrorContainer,
@@ -125,7 +125,7 @@ fun DeleteConfirmationDialog(
         shape = MaterialTheme.shapes.extraLarge,
       ) {
         Text(
-          text = "删除",
+          text = "Delete",
           fontWeight = FontWeight.Bold,
         )
       }
@@ -135,7 +135,7 @@ fun DeleteConfirmationDialog(
         onClick = onDismiss,
         shape = MaterialTheme.shapes.extraLarge,
       ) {
-        Text("取消", fontWeight = FontWeight.Medium)
+        Text("Cancel", fontWeight = FontWeight.Medium)
       }
     },
     containerColor = MaterialTheme.colorScheme.surface,

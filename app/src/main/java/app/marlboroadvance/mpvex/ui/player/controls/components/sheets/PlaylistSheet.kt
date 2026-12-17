@@ -209,7 +209,7 @@ fun PlaylistSheet(
           ) {
             if (currentItem != null) {
               Text(
-                text = "正在播放",
+                text = "Now Playing",
                 style = MaterialTheme.typography.titleSmall.copy(
                   fontWeight = FontWeight.Bold,
                   color = accentColor,
@@ -222,7 +222,7 @@ fun PlaylistSheet(
               )
             }
             Text(
-              text = "共 $totalCount 项",
+              text = "$totalCount ${if (totalCount == 1) "item" else "items"}",
               style = MaterialTheme.typography.bodyMedium,
               color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -364,7 +364,7 @@ fun PlaylistTrackListItem(
         thumbnail?.let { bmp ->
           Image(
             bitmap = bmp.asImageBitmap(),
-            contentDescription = "缩略图",
+            contentDescription = "Thumbnail",
             modifier = Modifier.matchParentSize(),
             contentScale = ContentScale.Crop,
           )
@@ -473,7 +473,7 @@ fun PlaylistTrackListItem(
             shape = RoundedCornerShape(16.dp),
           ) {
             Text(
-              text = "正在播放",
+              text = "Playing",
               modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
               style = MaterialTheme.typography.labelSmall.copy(
                 fontWeight = FontWeight.SemiBold,
@@ -554,7 +554,7 @@ fun PlaylistTrackGridItem(
         thumbnail?.let { bmp ->
           Image(
             bitmap = bmp.asImageBitmap(),
-            contentDescription = "缩略图",
+            contentDescription = "Thumbnail",
             modifier = Modifier.matchParentSize(),
             contentScale = ContentScale.Crop,
           )
@@ -690,7 +690,7 @@ fun PlaylistTrackGridItem(
               shape = RoundedCornerShape(4.dp),
             ) {
               Text(
-                text = "正在播放",
+                text = "Playing",
                 modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
                 style = MaterialTheme.typography.labelSmall.copy(
                   fontSize = 10.sp,

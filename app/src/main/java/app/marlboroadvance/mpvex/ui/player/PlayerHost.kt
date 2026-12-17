@@ -21,8 +21,10 @@ interface PlayerHost {
   val hostContentResolver: ContentResolver
   var hostRequestedOrientation: Int
   val activeDecoder: Decoder
-  
+  val requestedDecoder: Decoder
+
   fun requestAudioFocus(): Boolean
   fun abandonAudioFocus()
   fun switchDecoder(decoder: Decoder)
+  fun applySdrHdrBoost(enabled: Boolean, sourceType: VideoHdrType)
 }

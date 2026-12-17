@@ -62,11 +62,11 @@ internal fun linearHdrSettings(
   listOf(
     "target-colorspace-hint" to if (pipelineReady) "yes" else "auto",
     "target-colorspace-hint-mode" to "target",
-    "target-prim" to "auto",
-    "target-trc" to "auto",
-    "target-peak" to "auto",
+    "target-prim" to if (pipelineReady && boostSdrToHdr) "bt.2020" else "auto",
+    "target-trc" to if (pipelineReady && boostSdrToHdr) "pq" else "auto",
+    "target-peak" to if (pipelineReady && boostSdrToHdr) "600" else "auto",
     "inverse-tone-mapping" to if (pipelineReady && boostSdrToHdr) "yes" else "no",
-    "tone-mapping" to if (pipelineReady) "clip" else "auto",
+    "tone-mapping" to if (pipelineReady && boostSdrToHdr) "spline" else if (pipelineReady) "clip" else "auto",
     "gamut-mapping-mode" to if (pipelineReady) "clip" else "auto",
     "hdr-compute-peak" to if (pipelineReady) "yes" else "auto",
     "hdr-reference-white" to "203",
@@ -81,7 +81,9 @@ fun applyLinearHdrOutputOptions(pipelineReady: Boolean, boostSdrToHdr: Boolean) 
 }
 
 fun applySdrHdrBoostProperty(enabled: Boolean) {
-  MPVLib.setPropertyString("inverse-tone-mapping", if (enabled) "yes" else "no")
+  linearHdrSettings(pipelineReady = true, boostSdrToHdr = enabled).forEach { (property, value) ->
+    MPVLib.setPropertyString(property, value)
+  }
 }
 
 internal fun hardwarePlusHdrSettings(sourceType: VideoHdrType): List<Pair<String, String>> {

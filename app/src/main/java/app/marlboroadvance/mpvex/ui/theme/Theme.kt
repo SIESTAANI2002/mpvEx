@@ -205,6 +205,9 @@ private fun ThemeTransitionContent(content: @Composable () -> Unit) {
 // Main Theme
 // ============================================================================
 
+val LocalIsDarkTheme = staticCompositionLocalOf { true }
+val LocalActiveAppTheme = staticCompositionLocalOf { AppTheme.Dynamic }
+
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun MpvexTheme(content: @Composable () -> Unit) {
@@ -250,6 +253,8 @@ fun MpvexTheme(content: @Composable () -> Unit) {
     CompositionLocalProvider(
         LocalSpacing provides Spacing(),
         LocalThemeTransitionState provides rememberThemeTransitionState(),
+        LocalIsDarkTheme provides useDarkTheme,
+        LocalActiveAppTheme provides appTheme,
     ) {
         ThemeTransitionContent {
             MaterialTheme(

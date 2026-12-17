@@ -187,7 +187,7 @@ object RecentlyPlayedScreen : Screen {
     Scaffold(
         topBar = {
           BrowserTopBar(
-            title = "最近播放",
+            title = "Recently Played",
             isInSelectionMode = selectionManager.isInSelectionMode,
             selectedCount = selectionManager.selectedCount,
             totalCount = recentItems.size,
@@ -221,7 +221,7 @@ object RecentlyPlayedScreen : Screen {
                   TooltipAnchorPosition.Above
                 }
               ),
-              tooltip = { PlainTooltip { Text("切换菜单") } },
+              tooltip = { PlainTooltip { Text("Toggle Menu") } },
               state = rememberTooltipState(),
             ) {
               ToggleFloatingActionButton(
@@ -253,7 +253,7 @@ object RecentlyPlayedScreen : Screen {
               filePicker.launch(arrayOf("video/*"))
             },
             icon = { Icon(Icons.Filled.FileOpen, contentDescription = null) },
-            text = { Text(text = "打开文件") },
+            text = { Text(text = "Open File") },
           )
 
           FloatingActionButtonMenuItem(
@@ -268,7 +268,7 @@ object RecentlyPlayedScreen : Screen {
               }
             },
             icon = { Icon(Icons.Filled.History, contentDescription = null) },
-            text = { Text(text = "最近播放") },
+            text = { Text(text = "Recently Played") },
           )
 
           FloatingActionButtonMenuItem(
@@ -277,7 +277,7 @@ object RecentlyPlayedScreen : Screen {
               showLinkDialog.value = true
             },
             icon = { Icon(Icons.Filled.Link, contentDescription = null) },
-            text = { Text(text = "打开链接") },
+            text = { Text(text = "Open Link") },
           )
         }
       },
@@ -292,8 +292,8 @@ object RecentlyPlayedScreen : Screen {
           ) {
             EmptyState(
               icon = Icons.Filled.History,
-              title = "最近播放已禁用",
-              message = "在高级设置中启用以跟踪您的播放历史",
+              title = "Recently played is disabled",
+              message = "Enable it in Advanced settings to track your playback history",
             )
           }
         }
@@ -321,8 +321,8 @@ object RecentlyPlayedScreen : Screen {
           ) {
             EmptyState(
               icon = Icons.Filled.History,
-              title = "没有最近播放的视频",
-              message = "您播放的视频将显示在这里",
+              title = "No recently played videos",
+              message = "Videos you play will appear here",
             )
           }
         }
@@ -353,22 +353,22 @@ object RecentlyPlayedScreen : Screen {
       if (deleteDialogOpen.value && selectionManager.isInSelectionMode) {
         // Remove selected items from history
         val itemCount = selectionManager.selectedCount
-        val itemText = if (itemCount == 1) "项" else "项"
+        val itemText = if (itemCount == 1) "item" else "items"
         val deleteFiles = deleteFilesCheckbox.value
 
         val title = if (deleteFiles) {
-          "删除 $itemCount 个$itemText？"
+          "Delete $itemCount $itemText?"
         } else {
-          "从历史记录中移除 $itemCount $itemText？"
+          "Remove $itemCount $itemText from history?"
         }
 
         val subtitle = buildString {
           if (deleteFiles) {
-            append("这将永久删除您设备存储中的原始视频文件。\n\n")
-            append("此操作无法撤销。")
+            append("This will permanently delete the original video files from your device storage.\n\n")
+            append("This action cannot be undone.")
           } else {
-            append("这将从您的最近播放列表中移除选定的 $itemText。 ")
-            append("原始视频文件将不会被删除。")
+            append("This will remove the selected $itemText from your recently played list. ")
+            append("The original video files will not be deleted.")
           }
         }
 
@@ -387,7 +387,7 @@ object RecentlyPlayedScreen : Screen {
                 },
               )
               androidx.compose.material3.Text(
-                text = "同时删除原始文件",
+                text = "Also delete original files",
                 modifier = Modifier.padding(start = 8.dp),
                 style = MaterialTheme.typography.bodyMedium,
               )

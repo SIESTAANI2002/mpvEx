@@ -25,11 +25,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import app.marlboroadvance.mpvex.preferences.AppearancePreferences
-import app.marlboroadvance.mpvex.preferences.preference.collectAsState
 import app.marlboroadvance.mpvex.ui.player.controls.LocalPlayerButtonsClickEvent
 import app.marlboroadvance.mpvex.ui.theme.spacing
-import org.koin.compose.koinInject
 
 @Suppress("ModifierClickableOrder")
 @OptIn(ExperimentalFoundationApi::class)
@@ -43,14 +40,14 @@ fun ControlsButton(
   color: Color? = null,
 ) {
   val interactionSource = remember { MutableInteractionSource() }
-  val appearancePreferences = koinInject<AppearancePreferences>()
-  val hideBackground by appearancePreferences.hidePlayerButtonsBackground.collectAsState()
+  val buttonStyle = rememberPlayerButtonStyle(overrideContentColor = color)
 
   val clickEvent = LocalPlayerButtonsClickEvent.current
   Surface(
     modifier =
       modifier
-        .clip(CircleShape)
+        .playerButtonNeonGlow(buttonStyle)
+        .clip(buttonStyle.shape)
         .combinedClickable(
           onClick = {
             clickEvent()
@@ -60,29 +57,21 @@ fun ControlsButton(
           interactionSource = interactionSource,
           indication = ripple(),
         ),
-    shape = CircleShape,
-    color = if (hideBackground) Color.Transparent else MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.55f),
-    contentColor = color ?: MaterialTheme.colorScheme.onSurface,
+    shape = buttonStyle.shape,
+    color = buttonStyle.containerColor,
+    contentColor = buttonStyle.contentColor,
     tonalElevation = 0.dp,
     shadowElevation = 0.dp,
-    border =
-      if (hideBackground) {
-        null
-      } else {
-        BorderStroke(
-          1.dp,
-          MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f),
-        )
-      },
+    border = buttonStyle.border,
   ) {
     Icon(
       imageVector = icon,
       contentDescription = title,
-      tint = color ?: MaterialTheme.colorScheme.onSurface,
+      tint = buttonStyle.contentColor,
       modifier =
         Modifier
           .padding(MaterialTheme.spacing.small)
-          .size(20.dp),
+          .size(buttonStyle.iconDp),
     )
   }
 }

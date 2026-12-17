@@ -12,6 +12,11 @@ import androidx.compose.ui.Modifier
 import app.marlboroadvance.mpvex.R
 import app.marlboroadvance.mpvex.preferences.preference.PreferenceStore
 import app.marlboroadvance.mpvex.preferences.preference.getEnum
+import app.marlboroadvance.mpvex.ui.player.PlayerButtonCustomMode
+import app.marlboroadvance.mpvex.ui.player.PlayerButtonIconSize
+import app.marlboroadvance.mpvex.ui.player.PlayerButtonIconStyle
+import app.marlboroadvance.mpvex.ui.player.PlayerButtonShape
+import app.marlboroadvance.mpvex.ui.player.PlayerButtonStyleMode
 import app.marlboroadvance.mpvex.ui.theme.AppTheme
 import app.marlboroadvance.mpvex.ui.theme.DarkMode
 import app.marlboroadvance.mpvex.ui.theme.spacing
@@ -25,10 +30,42 @@ class AppearancePreferences(
   val amoledMode = preferenceStore.getBoolean("amoled_mode", false)
   val unlimitedNameLines = preferenceStore.getBoolean("unlimited_name_lines", false)
   val hidePlayerButtonsBackground = preferenceStore.getBoolean("hide_player_buttons_background", false)
+  val playerButtonCustomMode = preferenceStore.getEnum("player_button_custom_mode", PlayerButtonCustomMode.Default)
+  val playerButtonStyleMode = preferenceStore.getEnum("player_button_style_mode", PlayerButtonStyleMode.Glass)
+  val playerButtonShape = preferenceStore.getEnum("player_button_shape", PlayerButtonShape.Pill)
+  val playerButtonIconStyle = preferenceStore.getEnum("player_button_icon_style", PlayerButtonIconStyle.Rounded)
+  val playerButtonIconSize = preferenceStore.getEnum("player_button_icon_size", PlayerButtonIconSize.Balanced)
+  val playerButtonNeonEnabled = preferenceStore.getBoolean("player_button_neon_enabled", false)
+  val playerButtonNeonColor = preferenceStore.getLong("player_button_neon_color", 0L)
+  val playerButtonNeonIntensity = preferenceStore.getFloat("player_button_neon_intensity", 0.65f)
+  val playerButtonFillColor = preferenceStore.getLong("player_button_fill_color", 0L)
+  val playerButtonFillAlpha = preferenceStore.getFloat("player_button_fill_alpha", 0.60f)
+  val playerButtonContentColor = preferenceStore.getLong("player_button_content_color", 0L)
+  val playerButtonBorderEnabled = preferenceStore.getBoolean("player_button_border_enabled", true)
+  val playerButtonBorderWidth = preferenceStore.getFloat("player_button_border_width", 1.0f)
+  val playerButtonBorderColor = preferenceStore.getLong("player_button_border_color", 0L)
   val showUnplayedOldVideoLabel = preferenceStore.getBoolean("show_unplayed_old_video_label", true)
   val unplayedOldVideoDays = preferenceStore.getInt("unplayed_old_video_days", 7)
   val showNetworkThumbnails = preferenceStore.getBoolean("show_network_thumbnails", false)
   val seekbarStyle = preferenceStore.getEnum("seekbar_style", SeekbarStyle.Thick)
+
+  fun resetButtonStyle() {
+    hidePlayerButtonsBackground.set(false)
+    playerButtonCustomMode.delete()
+    playerButtonStyleMode.delete()
+    playerButtonShape.delete()
+    playerButtonIconStyle.delete()
+    playerButtonIconSize.delete()
+    playerButtonNeonEnabled.delete()
+    playerButtonNeonColor.delete()
+    playerButtonNeonIntensity.delete()
+    playerButtonFillColor.delete()
+    playerButtonFillAlpha.delete()
+    playerButtonContentColor.delete()
+    playerButtonBorderEnabled.delete()
+    playerButtonBorderWidth.delete()
+    playerButtonBorderColor.delete()
+  }
 
   val topLeftControls =
     preferenceStore.getString(

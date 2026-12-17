@@ -35,13 +35,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import app.marlboroadvance.mpvex.preferences.AppearancePreferences
-import app.marlboroadvance.mpvex.preferences.preference.collectAsState
-import app.marlboroadvance.mpvex.ui.theme.controlColor
 import app.marlboroadvance.mpvex.ui.theme.spacing
 import dev.vivvvek.seeker.Segment
 import `is`.xyz.mpv.Utils
-import org.koin.compose.koinInject
 
 @Composable
 fun CurrentChapter(
@@ -49,27 +45,21 @@ fun CurrentChapter(
   modifier: Modifier = Modifier,
   onClick: () -> Unit = {},
 ) {
-  val appearancePreferences = koinInject<AppearancePreferences>()
+  val buttonStyle = rememberPlayerButtonStyle()
 
   Surface(
     modifier =
       modifier
         .height(45.dp)
         .widthIn(max = 220.dp)
-        .clip(RoundedCornerShape(50))
+        .playerButtonNeonGlow(buttonStyle)
+        .clip(buttonStyle.shape)
         .clickable(onClick = onClick),
-    shape = RoundedCornerShape(50),
-    color =
-        MaterialTheme.colorScheme.surfaceContainer.copy(
-          alpha = 0.55f,
-        ),
-    contentColor = MaterialTheme.colorScheme.onSurface,
+    shape = buttonStyle.shape,
+    color = buttonStyle.containerColor,
+    contentColor = buttonStyle.contentColor,
     tonalElevation = 0.dp,
-    border =
-        BorderStroke(
-          1.dp,
-          MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f),
-        ),
+    border = buttonStyle.border,
   ) {
     AnimatedContent(
       targetState = chapter,
@@ -97,7 +87,7 @@ fun CurrentChapter(
           style = MaterialTheme.typography.bodyMedium,
           maxLines = 1,
           overflow = TextOverflow.Clip,
-          color = MaterialTheme.colorScheme.primary,
+          color = buttonStyle.accentColor,
         )
         currentChapter.name.let {
           Text(
@@ -105,7 +95,7 @@ fun CurrentChapter(
             textAlign = TextAlign.Center,
             style = MaterialTheme.typography.bodyMedium,
             maxLines = 1,
-            color = MaterialTheme.colorScheme.onSurface,
+            color = buttonStyle.contentColor,
             overflow = TextOverflow.Clip,
           )
           Text(
@@ -115,7 +105,7 @@ fun CurrentChapter(
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             fontFamily = FontFamily.Monospace,
-            color = MaterialTheme.colorScheme.onSurface,
+            color = buttonStyle.contentColor,
             modifier = Modifier.basicMarquee(),
           )
         }

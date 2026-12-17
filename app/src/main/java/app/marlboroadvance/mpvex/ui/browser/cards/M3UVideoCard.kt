@@ -92,7 +92,7 @@ fun M3UVideoCard(
         // Play icon overlay
         Icon(
           Icons.Filled.PlayArrow,
-          contentDescription = "播放",
+          contentDescription = "Play",
           modifier = Modifier.size(48.dp),
           tint = MaterialTheme.colorScheme.secondary,
         )

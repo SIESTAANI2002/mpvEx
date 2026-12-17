@@ -21,6 +21,7 @@ import app.marlboroadvance.mpvex.ui.player.controls.components.sheets.DecodersSh
 import app.marlboroadvance.mpvex.ui.player.controls.components.sheets.FrameNavigationSheet
 import app.marlboroadvance.mpvex.ui.player.controls.components.sheets.MoreSheet
 import app.marlboroadvance.mpvex.ui.player.controls.components.sheets.PlaybackSpeedSheet
+import app.marlboroadvance.mpvex.ui.player.controls.components.sheets.PlayerCustomizerSheet
 import app.marlboroadvance.mpvex.ui.player.controls.components.sheets.PlaylistSheet
 import app.marlboroadvance.mpvex.ui.player.controls.components.sheets.SubtitlesSheet
 import app.marlboroadvance.mpvex.ui.player.controls.components.sheets.OnlineSubtitleSearchSheet
@@ -234,14 +235,18 @@ fun PlayerSheets(
     }
 
     Sheets.More -> {
-      val hardwarePlusMode by viewModel.hardwarePlusMode.collectAsState()
       MoreSheet(
         remainingTime = sleepTimerTimeRemaining,
         onStartTimer = onStartSleepTimer,
         onDismissRequest = onDismissRequest,
         onEnterFiltersPanel = { onOpenPanel(Panels.VideoFilters) },
-        onAnime4KChanged = { playerActivity?.player?.applyAnime4KShaders() },
-        hardwarePlusMode = hardwarePlusMode,
+        onOpenCustomizer = { onShowSheet(Sheets.CustomizeControls) },
+      )
+    }
+
+    Sheets.CustomizeControls -> {
+      PlayerCustomizerSheet(
+        onDismissRequest = onDismissRequest,
       )
     }
 

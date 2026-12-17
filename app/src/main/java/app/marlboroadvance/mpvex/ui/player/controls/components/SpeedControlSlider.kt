@@ -171,7 +171,7 @@ fun SpeedControlSlider(
             modifier = Modifier.size(16.dp),
           )
           Text(
-            text = "正在以 ${currentSpeed.format()} 倍速播放",
+            text = "Playing at ${currentSpeed.format()}x",
             fontSize = 14.sp,
             fontWeight = FontWeight.Bold,
             style = MaterialTheme.typography.bodyLarge,

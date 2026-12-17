@@ -45,16 +45,12 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import app.marlboroadvance.mpvex.R
-import app.marlboroadvance.mpvex.domain.anime4k.Anime4KManager
 import app.marlboroadvance.mpvex.preferences.AdvancedPreferences
-import app.marlboroadvance.mpvex.preferences.DecoderPreferences
 import app.marlboroadvance.mpvex.preferences.PlayerPreferences
 import app.marlboroadvance.mpvex.preferences.preference.collectAsState
 import app.marlboroadvance.mpvex.presentation.components.PlayerSheet
 import app.marlboroadvance.mpvex.ui.theme.spacing
 import `is`.xyz.mpv.MPVLib
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
 import org.koin.compose.koinInject
 
 @OptIn(ExperimentalLayoutApi::class, ExperimentalFoundationApi::class)
@@ -64,26 +60,12 @@ fun MoreSheet(
   onStartTimer: (Int) -> Unit,
   onDismissRequest: () -> Unit,
   onEnterFiltersPanel: () -> Unit,
-  onAnime4KChanged: () -> Unit = {},
-  hardwarePlusMode: Boolean = false,
+  onOpenCustomizer: () -> Unit = {},
   modifier: Modifier = Modifier,
 ) {
   val advancedPreferences = koinInject<AdvancedPreferences>()
-  val decoderPreferences = koinInject<DecoderPreferences>()
-  val anime4kManager = koinInject<Anime4KManager>()
   koinInject<PlayerPreferences>()
   val statisticsPage by advancedPreferences.enabledStatisticsPage.collectAsState()
-  
-  val enableAnime4K by decoderPreferences.enableAnime4K.collectAsState()
-  val anime4kMode by decoderPreferences.anime4kMode.collectAsState()
-  val anime4kQuality by decoderPreferences.anime4kQuality.collectAsState()
-  val gpuNext by decoderPreferences.gpuNext.collectAsState()
-  val useVulkan by decoderPreferences.useVulkan.collectAsState()
-  
-  val context = LocalContext.current
-  val scope = rememberCoroutineScope()
-
-  fun combinedShaderChain(animeShaderChain: String): String = animeShaderChain
 
   PlayerSheet(
     onDismissRequest,
@@ -160,9 +142,7 @@ fun MoreSheet(
             label = {
               Text(
                 stringResource(
-                  if (page ==
-                    0
-                  ) {
+                  if (page == 0) {
                     R.string.player_sheets_tracks_off
                   } else {
                     R.string.player_sheets_stats_page_chip
@@ -181,133 +161,13 @@ fun MoreSheet(
           )
         }
       }
-      
-      // Shaders Controls
-      if (hardwarePlusMode) {
-        Text(
-          text = stringResource(R.string.anime4k_mode_title),
-          style = MaterialTheme.typography.titleMedium,
-          color = MaterialTheme.colorScheme.primary,
-        )
-        Text(
-          text = stringResource(R.string.player_hwplus_anime4k_unavailable),
-          style = MaterialTheme.typography.bodySmall,
-          color = MaterialTheme.colorScheme.error,
-        )
-      } else if (enableAnime4K && (!gpuNext || useVulkan)) {
-        // Auto-detect resolution to disable for 4K+
-        val width = MPVLib.getPropertyInt("video-params/w") ?: 0
-        val height = MPVLib.getPropertyInt("video-params/h") ?: 0
-        val isHighRes = width >= 3840 || height >= 2160
-
-        // Presets (Mode) - Now on Top
-        Text(
-            text = stringResource(R.string.anime4k_mode_title),
-            style = MaterialTheme.typography.titleMedium,
-            color = MaterialTheme.colorScheme.primary
-        )
-        
-        if (isHighRes) {
-            Text(
-                text = "4K/8K 视频不可用",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.error,
-                modifier = Modifier.padding(bottom = 4.dp)
-            )
-        }
-
-        LazyRow(
-          horizontalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.smaller),
-        ) {
-          items(Anime4KManager.Mode.entries) { mode ->
-            FilterChip(
-              label = { Text(stringResource(mode.titleRes)) },
-              selected = anime4kMode == mode.name,
-              enabled = !isHighRes,
-              leadingIcon = null,
-              onClick = {
-                decoderPreferences.anime4kMode.set(mode.name)
-                
-                // Apply shaders immediately (runtime change)
-                scope.launch(Dispatchers.IO) {
-                  runCatching {
-                    val qualityStr = decoderPreferences.anime4kQuality.get()
-                    val quality = try {
-                      Anime4KManager.Quality.valueOf(qualityStr)
-                    } catch (e: IllegalArgumentException) {
-                      Anime4KManager.Quality.BALANCED
-                    }
-                    val currentMode = try {
-                        Anime4KManager.Mode.valueOf(mode.name)
-                    } catch (e: IllegalArgumentException) {
-                        Anime4KManager.Mode.OFF
-                    }
-
-                    val shaderChain = anime4kManager.getShaderChain(currentMode, quality)
-
-                    // Use setPropertyString for runtime changes
-                    MPVLib.setPropertyString("glsl-shaders", combinedShaderChain(shaderChain))
-                    onAnime4KChanged()
-                  }
-                }
-              }
-            )
-          }
-        }
-
-        Text(
-            text = stringResource(R.string.anime4k_quality_title),
-            style = MaterialTheme.typography.titleMedium,
-            color = MaterialTheme.colorScheme.primary
-        )
-        if (anime4kMode == Anime4KManager.Mode.ARTCNN.name) {
-          Text(
-            text = stringResource(R.string.anime4k_artcnn_variant_note),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.outline,
-          )
-        }
-        LazyRow(
-          horizontalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.smaller),
-        ) {
-          items(Anime4KManager.Quality.entries) { quality ->
-             FilterChip(
-              label = { Text(stringResource(quality.titleRes)) },
-              selected = anime4kQuality == quality.name,
-              enabled =
-                anime4kMode != Anime4KManager.Mode.OFF.name &&
-                  anime4kMode != Anime4KManager.Mode.ARTCNN.name &&
-                  !isHighRes,
-              leadingIcon = null,
-              onClick = {
-                decoderPreferences.anime4kQuality.set(quality.name)
-
-                // Apply shaders immediately (runtime change)
-                scope.launch(Dispatchers.IO) {
-                  runCatching {
-                    val modeStr = decoderPreferences.anime4kMode.get()
-                    val modeEnum = try {
-                      Anime4KManager.Mode.valueOf(modeStr)
-                    } catch (e: IllegalArgumentException) {
-                      Anime4KManager.Mode.OFF
-                    }
-                    val currentQuality = try {
-                        Anime4KManager.Quality.valueOf(quality.name)
-                    } catch (e: IllegalArgumentException) {
-                        Anime4KManager.Quality.BALANCED
-                    }
-
-                    val shaderChain = anime4kManager.getShaderChain(modeEnum, currentQuality)
-
-                    // Use setPropertyString for runtime changes
-                    MPVLib.setPropertyString("glsl-shaders", combinedShaderChain(shaderChain))
-                    onAnime4KChanged()
-                  }
-                }
-              }
-            )
-          }
-        }
+      Button(
+        onClick = onOpenCustomizer,
+        modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
+      ) {
+        Icon(imageVector = Icons.Default.Tune, contentDescription = null)
+        Spacer(Modifier.width(8.dp))
+        Text(text = stringResource(R.string.player_customize_controls_and_layout))
       }
     }
   }
@@ -391,7 +251,7 @@ fun TimePickerDialog(
                             onTimeSelect(minutes * 60)
                             onDismissRequest()
                         },
-                        label = { Text("${minutes} 分钟") },
+                        label = { Text("${minutes} min") },
                         leadingIcon = null,
                     )
                 }

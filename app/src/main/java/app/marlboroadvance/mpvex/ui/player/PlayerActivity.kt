@@ -1,4 +1,4 @@
-﻿package app.marlboroadvance.mpvex.ui.player
+package app.marlboroadvance.mpvex.ui.player
 
 import android.content.BroadcastReceiver
 import android.content.ComponentName
@@ -41,6 +41,7 @@ import app.marlboroadvance.mpvex.domain.playbackstate.repository.PlaybackStateRe
 import app.marlboroadvance.mpvex.preferences.AdvancedPreferences
 import app.marlboroadvance.mpvex.preferences.AudioPreferences
 import app.marlboroadvance.mpvex.preferences.BrowserPreferences
+import app.marlboroadvance.mpvex.preferences.DecoderPreferences
 import app.marlboroadvance.mpvex.preferences.PlayerPreferences
 import app.marlboroadvance.mpvex.preferences.SubtitlesPreferences
 import app.marlboroadvance.mpvex.ui.player.controls.PlayerControls
@@ -94,8 +95,18 @@ internal fun buildLoadFileCommand(
 class PlayerActivity :
   AppCompatActivity(),
   PlayerHost {
+  override val requestedDecoder: Decoder
+    get() = player.requestedDecoder
+
   override val activeDecoder: Decoder
     get() = player.activeDecoder
+
+  override fun applySdrHdrBoost(
+    enabled: Boolean,
+    sourceType: VideoHdrType,
+  ) {
+    player.applySdrHdrBoost(enabled, sourceType)
+  }
   // ==================== ViewModels and Bindings ====================
 
   /**
@@ -146,6 +157,11 @@ class PlayerActivity :
    * Preferences for advanced settings.
    */
   private val advancedPreferences: AdvancedPreferences by inject()
+
+  /**
+   * Preferences for decoder settings.
+   */
+  private val decoderPreferences: DecoderPreferences by inject()
 
   /**
    * Preferences for browser settings.
@@ -246,7 +262,11 @@ class PlayerActivity :
   private var savePlaybackStateJob: kotlinx.coroutines.Job? = null // Track ongoing save job
   private var wasPlayingBeforePause = false // Track if video was playing before pause
   private var isDecoderRestarting = false
-  private var pendingDecoderRestartIntent: Intent? = null
+  private var pendingRestartDecoderOverride: Decoder? = null
+  private var pendingRestartResumePlaying: Boolean? = null
+  private var pendingRestartPlaylistIndex: Int? = null
+  private var pendingRestartMediaUri: String? = null
+  private var decoderRestartTimeoutJob: kotlinx.coroutines.Job? = null
 
   // ==================== Background Playback ====================
 
@@ -350,17 +370,37 @@ class PlayerActivity :
   override fun onCreate(savedInstanceState: Bundle?) {
     enableEdgeToEdge()
     super.onCreate(savedInstanceState)
+    window.attributes =
+      window.attributes.apply {
+        rotationAnimation = WindowManager.LayoutParams.ROTATION_ANIMATION_CROSSFADE
+      }
     setContentView(binding.root)
 
     // OPTIMIZATION: Set volume control stream so hardware buttons control media volume
     volumeControlStream = AudioManager.STREAM_MUSIC
 
+    val restoredDecoderValue =
+      savedInstanceState?.getString(EXTRA_DECODER_OVERRIDE)
+        ?: intent.getStringExtra(EXTRA_DECODER_OVERRIDE)
     player.decoderOverride =
-      intent.getStringExtra(EXTRA_DECODER_OVERRIDE)?.let { value ->
-        Decoder.priorityModes.firstOrNull { it.value == value }
+      restoredDecoderValue?.let { value ->
+        Decoder.entries.firstOrNull { it.value == value }
       }
+    pendingRestartResumePlaying =
+      savedInstanceState
+        ?.takeIf { it.containsKey(EXTRA_RESUME_PLAYING) }
+        ?.getBoolean(EXTRA_RESUME_PLAYING)
+    savedInstanceState
+      ?.getString(EXTRA_RESTART_MEDIA_URI)
+      ?.takeIf { it.isNotBlank() }
+      ?.let { uriString ->
+        intent.action = Intent.ACTION_VIEW
+        intent.data = uriString.toUri()
+      }
+
     setupMPV()
-    startAnime4KSafetyMonitor()
+    viewModel.attachHost(this)
+    viewModel.setMpvActive(true)
     MediaPlaybackService.createNotificationChannel(this)
     setupAudio()
     setupBackPressHandler()
@@ -369,7 +409,11 @@ class PlayerActivity :
     setupMediaSession()
 
     playlistId = intent.getIntExtra("playlist_id", -1).takeIf { it != -1 }
-    playlistIndex = intent.getIntExtra("playlist_index", 0)
+    playlistIndex =
+      savedInstanceState
+        ?.getInt(EXTRA_RESTART_PLAYLIST_INDEX, -1)
+        ?.takeIf { it >= 0 }
+        ?: intent.getIntExtra("playlist_index", 0)
 
     // Load playlist from intent extras first (fast path - backward compatibility)
     playlist = if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU) {
@@ -377,6 +421,11 @@ class PlayerActivity :
     } else {
       @Suppress("DEPRECATION")
       intent.getParcelableArrayListExtra("playlist") ?: emptyList()
+    }
+
+    if (savedInstanceState != null && playlistIndex in playlist.indices && savedInstanceState.getString(EXTRA_RESTART_MEDIA_URI).isNullOrBlank()) {
+      intent.action = Intent.ACTION_VIEW
+      intent.data = playlist[playlistIndex]
     }
 
     // If playlist is empty but playlist_id is provided, load asynchronously from database
@@ -671,8 +720,56 @@ class PlayerActivity :
     }
   }
 
+  override fun onSaveInstanceState(outState: Bundle) {
+    super.onSaveInstanceState(outState)
+    if (isDecoderRestarting) {
+      pendingRestartDecoderOverride?.let {
+        outState.putString(EXTRA_DECODER_OVERRIDE, it.value)
+      }
+      pendingRestartResumePlaying?.let {
+        outState.putBoolean(EXTRA_RESUME_PLAYING, it)
+      }
+      pendingRestartPlaylistIndex?.let {
+        outState.putInt(EXTRA_RESTART_PLAYLIST_INDEX, it)
+      }
+      pendingRestartMediaUri?.let {
+        outState.putString(EXTRA_RESTART_MEDIA_URI, it)
+      }
+    }
+  }
+
   override fun switchDecoder(decoder: Decoder) {
-    if (decoder == player.activeDecoder || !mpvInitialized) return
+    if (!mpvInitialized || isDecoderRestarting) return
+    val priority = decoderPreferences.decoderPriority.get()
+    val vulkanActive =
+      VulkanCapabilities.isDeviceSupported(this) && decoderPreferences.useVulkan.get()
+    val targetEffectiveDecoder =
+      resolveEffectiveDecoder(decoder, priority, vulkanActive = vulkanActive)
+    if (decoder == player.requestedDecoder && targetEffectiveDecoder == player.activeDecoder) return
+
+    // Switching among standard modes (Auto/HW/SW when none crosses HW+) can update
+    // mpv's hwdec property live without tearing down the renderer or activity.
+    val requiresRestart = (player.activeDecoder == Decoder.HWPlus) != (targetEffectiveDecoder == Decoder.HWPlus)
+    if (!requiresRestart) {
+      runCatching {
+        player.decoderOverride = decoder
+        player.updateDecoderState(requested = decoder, active = targetEffectiveDecoder)
+        if (targetEffectiveDecoder != Decoder.HWPlus) {
+          val hwdecValue =
+            initialHwdecValue(
+              selectedDecoder = decoder,
+              decoderPriority = priority,
+              vulkanActive = vulkanActive,
+            )
+          MPVLib.setPropertyString("hwdec", hwdecValue)
+        }
+        viewModel.onDecoderChanged(requested = decoder, effective = targetEffectiveDecoder)
+      }.onFailure { error ->
+        Log.e(TAG, "Failed live decoder switch to $decoder", error)
+      }
+      return
+    }
+
     lifecycleScope.launch {
       val wasPlaying = MPVLib.getPropertyBoolean("pause") != true
       MPVLib.setPropertyBoolean("pause", true)
@@ -681,27 +778,22 @@ class PlayerActivity :
         savePlaybackStateJob?.join()
       }
 
-      val restartIntent = Intent(intent).apply {
-        putExtra(EXTRA_DECODER_OVERRIDE, decoder.value)
-        putExtra("playlist_index", playlistIndex)
-        if (playlistIndex in playlist.indices) {
-          action = Intent.ACTION_VIEW
-          data = playlist[playlistIndex]
-        }
-        putExtra(EXTRA_RESUME_PLAYING, wasPlaying)
-        addFlags(Intent.FLAG_ACTIVITY_NO_ANIMATION)
-      }
+      pendingRestartDecoderOverride = decoder
+      pendingRestartResumePlaying = wasPlaying
+      pendingRestartPlaylistIndex = playlistIndex
+      pendingRestartMediaUri =
+        playlist.getOrNull(playlistIndex)?.toString() ?: intent.dataString
 
-      beginDecoderRestart(restartIntent)
+      beginDecoderRestart()
     }
   }
 
-  private fun beginDecoderRestart(restartIntent: Intent) {
-    if (!mpvInitialized) return
-    pendingDecoderRestartIntent = restartIntent
+  private fun beginDecoderRestart() {
+    if (!mpvInitialized || isDecoderRestarting) return
     isDecoderRestarting = true
     isReady = false
     player.isExiting = true
+    viewModel.setMpvActive(false)
     runCatching {
       // The renderer must release the Android surface before the native core is
       // destroyed. Keep playerObserver registered so MPV_EVENT_SHUTDOWN can be
@@ -710,25 +802,48 @@ class PlayerActivity :
       MPVLib.command("quit")
     }.onFailure { error ->
       Log.e(TAG, "Failed to begin MPV decoder restart", error)
-      pendingDecoderRestartIntent = null
+      decoderRestartTimeoutJob?.cancel()
+      decoderRestartTimeoutJob = null
+      pendingRestartDecoderOverride = null
+      pendingRestartResumePlaying = null
+      pendingRestartPlaylistIndex = null
+      pendingRestartMediaUri = null
       isDecoderRestarting = false
       player.isExiting = false
+      viewModel.setMpvActive(true)
+      return
     }
+
+    decoderRestartTimeoutJob?.cancel()
+    decoderRestartTimeoutJob =
+      lifecycleScope.launch {
+        delay(DECODER_RESTART_SHUTDOWN_TIMEOUT_MS)
+        if (isDecoderRestarting) {
+          completeDecoderRestart()
+        }
+      }
   }
 
   private fun completeDecoderRestart() {
-    val restartIntent = pendingDecoderRestartIntent ?: return
-    pendingDecoderRestartIntent = null
+    if (!isDecoderRestarting || isFinishing || isDestroyed) return
+    decoderRestartTimeoutJob?.cancel()
+    decoderRestartTimeoutJob = null
     runCatching {
       MPVLib.removeObserver(playerObserver)
       player.destroy()
       mpvInitialized = false
-      startActivity(restartIntent)
-      overridePendingTransition(0, 0)
-      finish()
+      // Use Activity.recreate() instead of startActivity(singleTask) + finish(),
+      // which otherwise routes the restart intent via onNewIntent() back into the dying instance.
+      recreate()
     }.onFailure { error ->
       Log.e(TAG, "Failed to complete MPV decoder restart", error)
+      pendingRestartDecoderOverride = null
+      pendingRestartResumePlaying = null
+      pendingRestartPlaylistIndex = null
+      pendingRestartMediaUri = null
       isDecoderRestarting = false
+      player.isExiting = false
+      viewModel.setMpvActive(mpvInitialized)
     }
   }
 
@@ -955,9 +1070,18 @@ class PlayerActivity :
    * Initializes the MPV player with the necessary paths and observers.
    */
   private fun setupMPV() {
-    // Copy essential files FIRST, before MPV initialization
+    // Copy essential MPV assets only once per app version (or if cacert.pem is missing)
+    // to keep cold startup fast when launching directly from file managers.
     runCatching {
-      Utils.copyAssets(this@PlayerActivity)
+      val assetPrefs = getSharedPreferences("mpvex_asset_state", MODE_PRIVATE)
+      val copiedVersion = assetPrefs.getInt("copied_version", -1)
+      val cacertExists = File(filesDir, "cacert.pem").exists()
+      if (!cacertExists || copiedVersion != app.marlboroadvance.mpvex.BuildConfig.VERSION_CODE) {
+        Utils.copyAssets(this@PlayerActivity)
+        assetPrefs.edit()
+          .putInt("copied_version", app.marlboroadvance.mpvex.BuildConfig.VERSION_CODE)
+          .apply()
+      }
       syncFromUserMpvDirectory()
       Log.d(TAG, "MPV config and scripts prepared successfully")
     }.onFailure { e ->
@@ -1501,7 +1625,9 @@ class PlayerActivity :
    */
   private fun handleConfigurationChange() {
     if (!isInPictureInPictureMode) {
-      // Configuration changes don't affect aspect ratio
+      if (viewModel.videoAspect.value == VideoAspect.Stretch && viewModel.currentAspectRatio.value < 0) {
+        viewModel.changeVideoAspect(VideoAspect.Stretch, showUpdate = false)
+      }
     } else {
       viewModel.hideControls()
     }
@@ -1534,9 +1660,6 @@ class PlayerActivity :
         if (playerPreferences.orientation.get() == PlayerOrientation.Video && aspect != null) {
           setOrientation()
         }
-
-        // Re-apply Anime4K shaders (check for resolution limit)
-        player.applyAnime4KShaders()
       }
     }
   }
@@ -1754,13 +1877,20 @@ class PlayerActivity :
    * applies user preferences, and sets up metadata and media session.
    */
   private fun handleFileLoaded() {
-    player.resetAnime4KSafety()
     val hdrType = player.currentVideoHdrType()
     player.applyHardwarePlusHdrForSource(hdrType)
     viewModel.onVideoLoaded(hdrType)
-    if (intent.hasExtra(EXTRA_RESUME_PLAYING)) {
-      MPVLib.setPropertyBoolean("pause", !intent.getBooleanExtra(EXTRA_RESUME_PLAYING, true))
-      intent.removeExtra(EXTRA_RESUME_PLAYING)
+    val resumePlaying =
+      pendingRestartResumePlaying ?: if (intent.hasExtra(EXTRA_RESUME_PLAYING)) {
+        intent.getBooleanExtra(EXTRA_RESUME_PLAYING, true).also {
+          intent.removeExtra(EXTRA_RESUME_PLAYING)
+        }
+      } else {
+        null
+      }
+    pendingRestartResumePlaying = null
+    if (resumePlaying != null) {
+      MPVLib.setPropertyBoolean("pause", !resumePlaying)
     }
 
     // Extract fileName from intent only if not already set
@@ -1911,11 +2041,17 @@ class PlayerActivity :
   private fun loadFileWithSavedPosition(playableUri: String) {
     val requestedIdentifier = mediaIdentifier
     val requestGeneration = ++fileLoadRequestGeneration
+    if (!playerPreferences.savePositionOnQuit.get() || requestedIdentifier.isBlank()) {
+      pendingPlaybackState = null
+      pendingPlaybackStateIdentifier = requestedIdentifier
+      pendingStartPositionApplied = false
+      MPVLib.command(*buildLoadFileCommand(playableUri, null).toTypedArray())
+      return
+    }
     lifecycleScope.launch {
       val state =
         withContext(Dispatchers.IO) {
-          if (requestedIdentifier.isBlank()) null
-          else runCatching { playbackStateRepository.getVideoDataByTitle(requestedIdentifier) }
+          runCatching { playbackStateRepository.getVideoDataByTitle(requestedIdentifier) }
             .onFailure { Log.e(TAG, "Failed to preload playback state", it) }
             .getOrNull()
         }
@@ -1923,28 +2059,13 @@ class PlayerActivity :
       if (requestGeneration != fileLoadRequestGeneration || requestedIdentifier != mediaIdentifier) return@launch
 
       val startPosition =
-        state?.lastPosition?.takeIf {
-          playerPreferences.savePositionOnQuit.get() && it > 0
-        }
+        state?.lastPosition?.takeIf { it > 0 }
       pendingPlaybackState = state
       pendingPlaybackStateIdentifier = requestedIdentifier
       pendingStartPositionApplied = startPosition != null
 
       withContext(Dispatchers.Default) {
         MPVLib.command(*buildLoadFileCommand(playableUri, startPosition).toTypedArray())
-      }
-    }
-  }
-
-  private fun startAnime4KSafetyMonitor() {
-    lifecycleScope.launch {
-      while (isActive) {
-        delay(ANIME4K_SAFETY_SAMPLE_INTERVAL_MS)
-        if (mpvInitialized && !player.isExiting && !isFinishing && viewModel.paused == false &&
-          player.isAnime4KConfigured()
-        ) {
-          player.refreshAnime4KSafety(ThermalMonitor.readPressure(this@PlayerActivity))
-        }
       }
     }
   }
@@ -2012,11 +2133,10 @@ class PlayerActivity :
               durationMs = durationMs,
             )
 
-            // Update background service if connected
+            // Update background service if connected without blocking UI thread
             if (serviceBound && mediaPlaybackService != null) {
               val artist = runCatching { MPVLib.getPropertyString("metadata/artist") }.getOrNull() ?: ""
-              val thumbnail = runCatching { MPVLib.grabThumbnail(1080) }.getOrNull()
-              mediaPlaybackService?.setMediaInfo(title = fileName, artist = artist, thumbnail = thumbnail)
+              mediaPlaybackService?.setMediaInfo(title = fileName, artist = artist, thumbnail = null)
             }
           }
 
@@ -2898,18 +3018,15 @@ class PlayerActivity :
     // Ensure notification channel exists
     MediaPlaybackService.createNotificationChannel(this)
     
-    // Get media info before starting service
+    // Get lightweight media info before starting service (deferring thumbnail off critical playback path)
     val artist = runCatching { MPVLib.getPropertyString("metadata/artist") }.getOrNull() ?: ""
-    val thumbnail = runCatching { MPVLib.grabThumbnail(1080) }.getOrNull()
-    
+    MediaPlaybackService.thumbnail = null
+
     // Pass media info via intent extras
     val intent = Intent(this, MediaPlaybackService::class.java).apply {
       putExtra("media_title", fileName)
       putExtra("media_artist", artist)
     }
-    
-    // Store thumbnail in companion object for service to access
-    MediaPlaybackService.thumbnail = thumbnail
     
     try {
       startForegroundService(intent)
@@ -3485,6 +3602,9 @@ class PlayerActivity :
   companion object {
     private const val EXTRA_DECODER_OVERRIDE = "mpvex.decoder_override"
     private const val EXTRA_RESUME_PLAYING = "mpvex.resume_playing"
+    private const val EXTRA_RESTART_PLAYLIST_INDEX = "mpvex.restart_playlist_index"
+    private const val EXTRA_RESTART_MEDIA_URI = "mpvex.restart_media_uri"
+    private const val DECODER_RESTART_SHUTDOWN_TIMEOUT_MS = 800L
     /**
      * Intent action used to return playback result data to the calling activity.
      */
@@ -3524,9 +3644,6 @@ class PlayerActivity :
      * Default subtitle speed (1.0 = normal).
      */
     private const val DEFAULT_SUB_SPEED = 1.0
-
-    /** Thermal and frame-pressure sampling interval; matches Android's low-frequency guidance. */
-    private const val ANIME4K_SAFETY_SAMPLE_INTERVAL_MS = 10_000L
 
     /**
      * General tag for logging from PlayerActivity.

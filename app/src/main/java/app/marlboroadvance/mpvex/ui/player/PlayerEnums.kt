@@ -96,10 +96,54 @@ enum class Sheets {
   Chapters,
   Decoders,
   More,
+  CustomizeControls,
   VideoZoom,
   AspectRatios,
   Playlist,
   FrameNavigation,
+}
+
+enum class PlayerButtonCustomMode(
+  @StringRes val titleRes: Int,
+) {
+  Default(R.string.player_button_mode_default),
+  Custom(R.string.player_button_mode_custom),
+}
+
+enum class PlayerButtonStyleMode(
+  @StringRes val titleRes: Int,
+) {
+  Glass(R.string.player_button_style_glass),
+  Filled(R.string.player_button_style_filled),
+  Outline(R.string.player_button_style_outline),
+  Neon(R.string.player_button_style_neon),
+  Minimal(R.string.player_button_style_minimal),
+}
+
+enum class PlayerButtonShape(
+  @StringRes val titleRes: Int,
+) {
+  Pill(R.string.player_button_shape_pill),
+  Squircle(R.string.player_button_shape_squircle),
+  Rounded(R.string.player_button_shape_rounded),
+  Square(R.string.player_button_shape_square),
+}
+
+enum class PlayerButtonIconStyle(
+  @StringRes val titleRes: Int,
+) {
+  Rounded(R.string.player_button_icon_rounded),
+  Filled(R.string.player_button_icon_filled),
+  Outlined(R.string.player_button_icon_outlined),
+  TwoTone(R.string.player_button_icon_twotone),
+}
+
+enum class PlayerButtonIconSize(
+  @StringRes val titleRes: Int,
+) {
+  Compact(R.string.player_button_icon_size_compact),
+  Balanced(R.string.player_button_icon_size_balanced),
+  Bold(R.string.player_button_icon_size_bold),
 }
 
 enum class Panels {
@@ -163,8 +207,8 @@ enum class FilterPreset(
   val sharpness: Int,
 ) {
   NONE(
-    displayName = "无",
-    description = "默认设置，无任何调整",
+    displayName = "None",
+    description = "Default settings with no adjustments",
     brightness = 0,
     saturation = 0,
     contrast = 0,
@@ -173,8 +217,8 @@ enum class FilterPreset(
     sharpness = 0,
   ),
   VIVID(
-    displayName = "鲜艳",
-    description = "增强色彩，清晰细节",
+    displayName = "Vivid",
+    description = "Enhanced colors with crisp detail",
     brightness = 5,
     saturation = 25,
     contrast = 15,
@@ -183,8 +227,8 @@ enum class FilterPreset(
     sharpness = 0,
   ),
   WARM_TONE(
-    displayName = "暖色调",
-    description = "更暖的色彩，带有金色色调",
+    displayName = "Warm Tone",
+    description = "Warmer colors with a golden tint",
     brightness = 5,
     saturation = 10,
     contrast = 5,
@@ -193,8 +237,8 @@ enum class FilterPreset(
     sharpness = 0,
   ),
   COOL_TONE(
-    displayName = "冷色调",
-    description = "更冷的色彩，带有蓝色色调",
+    displayName = "Cool Tone",
+    description = "Cooler colors with a blue tint",
     brightness = 0,
     saturation = 5,
     contrast = 10,
@@ -203,8 +247,8 @@ enum class FilterPreset(
     sharpness = 0,
   ),
   SOFT_PASTEL(
-    displayName = "柔和色彩",
-    description = "柔和、柔美的色彩，外观温柔",
+    displayName = "Soft Pastel",
+    description = "Soft, gentle colors for a mild look",
     brightness = 10,
     saturation = -15,
     contrast = -10,
@@ -213,8 +257,8 @@ enum class FilterPreset(
     sharpness = 0,
   ),
   CINEMATIC(
-    displayName = "电影感",
-    description = "电影般的色彩分级，具有深度",
+    displayName = "Cinematic",
+    description = "Film-like color grading with depth",
     brightness = -5,
     saturation = -10,
     contrast = 20,
@@ -223,8 +267,8 @@ enum class FilterPreset(
     sharpness = 0,
   ),
   DRAMATIC(
-    displayName = "戏剧效果",
-    description = "高对比度戏剧效果",
+    displayName = "Dramatic",
+    description = "High-contrast dramatic look",
     brightness = -10,
     saturation = 15,
     contrast = 30,
@@ -233,8 +277,8 @@ enum class FilterPreset(
     sharpness = 0,
   ),
   NIGHT_MODE(
-    displayName = "夜间模式",
-    description = "降低亮度，适合黑暗环境",
+    displayName = "Night Mode",
+    description = "Reduced brightness for dark environments",
     brightness = -20,
     saturation = -5,
     contrast = 5,
@@ -243,8 +287,8 @@ enum class FilterPreset(
     sharpness = 0,
   ),
   NOSTALGIC(
-    displayName = "怀旧风格",
-    description = "复古电影感，带有柔焦",
+    displayName = "Nostalgic",
+    description = "Vintage film look with soft focus",
     brightness = 5,
     saturation = -20,
     contrast = 10,
@@ -253,8 +297,8 @@ enum class FilterPreset(
     sharpness = 0,
   ),
   GHIBLI_STYLE(
-    displayName = "吉卜力风格",
-    description = "柔和、梦幻般的动漫色彩",
+    displayName = "Ghibli Style",
+    description = "Soft, dreamy anime-inspired colors",
     brightness = 8,
     saturation = 15,
     contrast = -5,
@@ -263,8 +307,8 @@ enum class FilterPreset(
     sharpness = 0,
   ),
   NEON_POP(
-    displayName = "霞彩流行",
-    description = "鲜艳的霞彩般色彩，富有边缘",
+    displayName = "Neon Pop",
+    description = "Vibrant neon colors with punchy contrast",
     brightness = 5,
     saturation = 40,
     contrast = 20,
@@ -273,8 +317,8 @@ enum class FilterPreset(
     sharpness = 0,
   ),
   DEEP_BLACK(
-    displayName = "深黑模式",
-    description = "增强黑色，适合 OLED 显示屏",
+    displayName = "Deep Black",
+    description = "Enhanced blacks for OLED displays",
     brightness = -15,
     saturation = 5,
     contrast = 25,

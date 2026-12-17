@@ -42,8 +42,8 @@ fun FileOperationProgressDialog(
 
   val operationName =
     when (operationType) {
-      is CopyPasteOps.OperationType.Copy -> "复制"
-      is CopyPasteOps.OperationType.Move -> "移动"
+      is CopyPasteOps.OperationType.Copy -> "Copying"
+      is CopyPasteOps.OperationType.Move -> "Moving"
     }
 
   val isOperationComplete = progress.isComplete || progress.isCancelled || progress.error != null
@@ -56,7 +56,7 @@ fun FileOperationProgressDialog(
     },
     title = {
       Text(
-        text = "正在${operationName}文件",
+        text = "$operationName Files",
         style = MaterialTheme.typography.headlineMedium,
         fontWeight = FontWeight.Bold,
       )
@@ -77,14 +77,14 @@ fun FileOperationProgressDialog(
           }
           progress.isComplete -> {
             StatusCard(
-              message = "操作完成！",
+              message = "Operation complete!",
               containerColor = MaterialTheme.colorScheme.primaryContainer,
               contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
             )
           }
           progress.isCancelled -> {
             StatusCard(
-              message = "操作已取消",
+              message = "Operation cancelled",
               containerColor = MaterialTheme.colorScheme.secondaryContainer,
               contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
             )
@@ -97,7 +97,7 @@ fun FileOperationProgressDialog(
             // Current File Info
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
               Text(
-                text = "第 ${progress.currentFileIndex} 个文件，共 ${progress.totalFiles} 个",
+                text = "File ${progress.currentFileIndex} of ${progress.totalFiles}",
                 style = MaterialTheme.typography.labelLarge,
                 fontWeight = FontWeight.Medium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -114,13 +114,13 @@ fun FileOperationProgressDialog(
 
             // Current File Progress
             ProgressSection(
-              label = "当前文件",
+              label = "Current File",
               progress = progress.currentFileProgress,
             )
 
             // Overall Progress
             ProgressSection(
-              label = "总进度",
+              label = "Overall Progress",
               progress = progress.overallProgress,
             )
 
@@ -141,11 +141,11 @@ fun FileOperationProgressDialog(
         if (isOperationComplete) {
           Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             SummaryRow(
-              label = "已处理文件",
+              label = "Files Processed",
               value = "${progress.currentFileIndex} / ${progress.totalFiles}",
             )
             SummaryRow(
-              label = "总大小",
+              label = "Total Size",
               value = CopyPasteOps.formatBytes(progress.totalBytes),
             )
           }
@@ -162,7 +162,7 @@ fun FileOperationProgressDialog(
             ),
           shape = MaterialTheme.shapes.extraLarge,
         ) {
-          Text("完成", fontWeight = FontWeight.Bold)
+          Text("Done", fontWeight = FontWeight.Bold)
         }
       } else {
         TextButton(
@@ -171,10 +171,10 @@ fun FileOperationProgressDialog(
         ) {
           Icon(
             imageVector = Icons.Default.Cancel,
-            contentDescription = "取消",
+            contentDescription = "Cancel",
             modifier = Modifier.padding(end = 4.dp),
           )
-          Text("取消", fontWeight = FontWeight.Medium)
+          Text("Cancel", fontWeight = FontWeight.Medium)
         }
       }
     },
@@ -189,7 +189,7 @@ fun FileOperationProgressDialog(
 @Composable
 fun LoadingDialog(
   isOpen: Boolean,
-  message: String = "加载中...",
+  message: String = "Loading...",
   onDismissRequest: () -> Unit = {},
 ) {
   if (!isOpen) return

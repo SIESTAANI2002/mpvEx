@@ -71,6 +71,7 @@ fun PlayerSheet(
   customMaxWidth: Dp? = null,
   customMaxHeight: Dp? = null,
   surfaceColor: Color? = null,
+  backdropAlpha: Float = 0.5f,
   content: @Composable () -> Unit,
 ) {
   val scope = rememberCoroutineScope()
@@ -175,8 +176,8 @@ fun PlayerSheet(
       },
     )
 
-    LaunchedEffect(true) {
-      backgroundAlpha = 0.5f
+    LaunchedEffect(backdropAlpha) {
+      backgroundAlpha = backdropAlpha
     }
 
     LaunchedEffect(anchoredDraggableState) {

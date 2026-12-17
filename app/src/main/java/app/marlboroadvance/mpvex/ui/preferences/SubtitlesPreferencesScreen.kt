@@ -359,7 +359,7 @@ object SubtitlesPreferencesScreen : Screen {
 
           // === ONLINE SUBTITLE SECTION ===
           item {
-            PreferenceSectionHeader(title = "字幕搜索")
+            PreferenceSectionHeader(title = "Subtitle Search")
           }
 
           item {
@@ -398,10 +398,10 @@ object SubtitlesPreferencesScreen : Screen {
 
               // Wyzie Sources
               MultiChoicePreference(
-                title = { Text("字幕来源") },
+                title = { Text("Subtitle Sources") },
                 summary = {
                   val summaryText = if (wyzieSources.isEmpty() || wyzieSources.contains("all")) {
-                    "全部"
+                    "All"
                   } else {
                     wyzieSources.mapNotNull { WyzieSources.ALL[it] }.joinToString(", ")
                   }
@@ -447,7 +447,7 @@ object SubtitlesPreferencesScreen : Screen {
                   horizontalArrangement = Arrangement.SpaceBetween
                 ) {
                   Text(
-                    text = "高级搜索过滤器",
+                    text = "Advanced Search Filters",
                     style = MaterialTheme.typography.labelLarge,
                     color = MaterialTheme.colorScheme.primary,
                     fontWeight = FontWeight.Bold
@@ -464,17 +464,17 @@ object SubtitlesPreferencesScreen : Screen {
                     SwitchPreference(
                       value = wyzieHearingImpaired,
                       onValueChange = { preferences.wyzieHearingImpaired.set(it) },
-                      title = { Text("无障碍字幕") },
-                      summary = { Text("仅显示针对听障人士优化的字幕") }
+                      title = { Text("Hearing Impaired Subtitles") },
+                      summary = { Text("Show only subtitles optimized for the hearing impaired") }
                     )
 
                     PreferenceDivider()
 
                     MultiChoicePreference(
-                      title = { Text("首选格式") },
+                      title = { Text("Preferred Formats") },
                       summary = {
                         val summaryText = if (wyzieFormats.isEmpty() || wyzieFormats.contains("all")) {
-                          "全部"
+                          "All"
                         } else {
                           wyzieFormats.mapNotNull { WyzieFormats.ALL[it] }.joinToString(", ")
                         }
@@ -489,10 +489,10 @@ object SubtitlesPreferencesScreen : Screen {
                     PreferenceDivider()
 
                     MultiChoicePreference(
-                      title = { Text("首选编码") },
+                      title = { Text("Preferred Encodings") },
                       summary = {
                         val summaryText = if (wyzieEncodings.isEmpty() || wyzieEncodings.contains("all")) {
-                          "全部"
+                          "All"
                         } else {
                           wyzieEncodings.mapNotNull { WyzieEncodings.ALL[it] }.joinToString(", ")
                         }
@@ -565,7 +565,7 @@ object SubtitlesPreferencesScreen : Screen {
                 verticalAlignment = Alignment.CenterVertically
               ) {
                 Text(
-                  text = "字幕搜索由以下提供",
+                  text = "Subtitle search powered by",
                   style = MaterialTheme.typography.bodySmall,
                   color = MaterialTheme.colorScheme.onSurfaceVariant
                 )

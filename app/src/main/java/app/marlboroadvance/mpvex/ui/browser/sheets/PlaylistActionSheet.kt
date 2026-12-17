@@ -77,7 +77,7 @@ fun PlaylistActionSheet(
     ) {
       // Title
       Text(
-        text = "播放列表选项",
+        text = "Playlist Options",
         style = MaterialTheme.typography.headlineSmall,
         fontWeight = FontWeight.Medium,
         color = MaterialTheme.colorScheme.onSurface,
@@ -110,12 +110,12 @@ fun PlaylistActionSheet(
           )
           Column(modifier = Modifier.weight(1f)) {
             Text(
-              text = "创建空播放列表",
+              text = "Create Empty Playlist",
               style = MaterialTheme.typography.bodyLarge,
               fontWeight = FontWeight.Medium,
             )
             Text(
-              text = "创建一个新的空白播放列表",
+              text = "Create a new blank playlist",
               style = MaterialTheme.typography.bodySmall,
               color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -147,12 +147,12 @@ fun PlaylistActionSheet(
           )
           Column(modifier = Modifier.weight(1f)) {
             Text(
-              text = "从 URL 添加 M3U 播放列表",
+              text = "Add M3U Playlist from URL",
               style = MaterialTheme.typography.bodyLarge,
               fontWeight = FontWeight.Medium,
             )
             Text(
-              text = "从网络 URL 导入播放列表",
+              text = "Import playlist from a web URL",
               style = MaterialTheme.typography.bodySmall,
               color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -181,13 +181,13 @@ fun PlaylistActionSheet(
           verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
           Text(
-            text = "创建播放列表",
+            text = "Create Playlist",
             style = MaterialTheme.typography.headlineSmall,
           )
           OutlinedTextField(
             value = playlistName,
             onValueChange = { playlistName = it },
-            label = { Text("播放列表名称") },
+            label = { Text("Playlist Name") },
             singleLine = true,
             modifier = Modifier.fillMaxWidth(),
           )
@@ -199,7 +199,7 @@ fun PlaylistActionSheet(
               onClick = { showCreateDialog = false },
               shape = MaterialTheme.shapes.extraLarge,
             ) {
-              Text("取消")
+              Text("Cancel")
             }
             Spacer(modifier = Modifier.width(8.dp))
             Button(
@@ -210,14 +210,14 @@ fun PlaylistActionSheet(
                       repository.createPlaylist(playlistName.trim())
                       android.widget.Toast.makeText(
                         context,
-                        "播放列表创建成功",
+                        "Playlist created successfully",
                         android.widget.Toast.LENGTH_SHORT
                       ).show()
                       showCreateDialog = false
                     } catch (e: Exception) {
                       android.widget.Toast.makeText(
                         context,
-                        "创建播放列表失败：${e.message}",
+                        "Failed to create playlist: ${e.message}",
                         android.widget.Toast.LENGTH_LONG
                       ).show()
                     }
@@ -227,7 +227,7 @@ fun PlaylistActionSheet(
               enabled = playlistName.isNotBlank(),
               shape = MaterialTheme.shapes.extraLarge,
             ) {
-              Text("创建")
+              Text("Create")
             }
           }
         }
@@ -252,13 +252,13 @@ fun PlaylistActionSheet(
           result.onSuccess {
             android.widget.Toast.makeText(
               context,
-              "M3U 播放列表添加成功",
+              "M3U playlist added successfully",
               android.widget.Toast.LENGTH_SHORT
             ).show()
           }.onFailure { error ->
             android.widget.Toast.makeText(
               context,
-              "添加 M3U 播放列表失败：${error.message}",
+              "Failed to add M3U playlist: ${error.message}",
               android.widget.Toast.LENGTH_LONG
             ).show()
           }
@@ -280,7 +280,7 @@ fun PlaylistActionSheet(
           verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
           Text(
-            text = "添加 M3U 播放列表",
+            text = "Add M3U Playlist",
             style = MaterialTheme.typography.headlineSmall,
           )
 
@@ -288,7 +288,7 @@ fun PlaylistActionSheet(
             OutlinedTextField(
               value = playlistUrl,
               onValueChange = { playlistUrl = it },
-              label = { Text("播放列表 URL") },
+              label = { Text("Playlist URL") },
               singleLine = false,
               maxLines = 3,
               modifier = Modifier.fillMaxWidth(),
@@ -303,7 +303,7 @@ fun PlaylistActionSheet(
             ) {
               androidx.compose.material3.HorizontalDivider(modifier = Modifier.weight(1f))
               Text(
-                text = "或",
+                text = "OR",
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
               )
@@ -324,7 +324,7 @@ fun PlaylistActionSheet(
                 modifier = Modifier.size(20.dp)
               )
               Spacer(modifier = Modifier.width(8.dp))
-              Text("选择本地 M3U 文件")
+              Text("Choose Local M3U File")
             }
 
             if (isLoading) {
@@ -348,7 +348,7 @@ fun PlaylistActionSheet(
               enabled = !isLoading,
               shape = MaterialTheme.shapes.extraLarge,
             ) {
-              Text("取消")
+              Text("Cancel")
             }
             Spacer(modifier = Modifier.width(8.dp))
             Button(
@@ -360,13 +360,13 @@ fun PlaylistActionSheet(
                     result.onSuccess {
                       android.widget.Toast.makeText(
                         context,
-                        "M3U 播放列表添加成功",
+                        "M3U playlist added successfully",
                         android.widget.Toast.LENGTH_SHORT
                       ).show()
                     }.onFailure { error ->
                       android.widget.Toast.makeText(
                         context,
-                        "添加 M3U 播放列表失败：${error.message}",
+                        "Failed to add M3U playlist: ${error.message}",
                         android.widget.Toast.LENGTH_LONG
                       ).show()
                     }
@@ -378,7 +378,7 @@ fun PlaylistActionSheet(
               enabled = playlistUrl.isNotBlank() && !isLoading,
               shape = MaterialTheme.shapes.extraLarge,
             ) {
-              Text("从 URL 添加")
+              Text("Add from URL")
             }
           }
         }

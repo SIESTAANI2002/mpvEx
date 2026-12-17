@@ -9,7 +9,6 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.animation.togetherWith
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
@@ -22,41 +21,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.AspectRatio
-import androidx.compose.material.icons.filled.Audiotrack
-import androidx.compose.material.icons.filled.Bookmarks
-import androidx.compose.material.icons.filled.Camera
-import androidx.compose.material.icons.filled.CameraAlt
-import androidx.compose.material.icons.filled.FastForward
-import androidx.compose.material.icons.filled.FastRewind
-import androidx.compose.material.icons.filled.FitScreen
-import androidx.compose.material.icons.filled.LockOpen
-import androidx.compose.material.icons.filled.MoreVert
-import androidx.compose.material.icons.filled.PictureInPictureAlt
-import androidx.compose.material.icons.filled.Repeat
-import androidx.compose.material.icons.filled.RepeatOn
-import androidx.compose.material.icons.filled.RepeatOne
-import androidx.compose.material.icons.filled.ScreenRotation
-import androidx.compose.material.icons.filled.Shuffle
-import androidx.compose.material.icons.filled.ShuffleOn
-import androidx.compose.material.icons.filled.Speed
-import androidx.compose.material.icons.filled.Subtitles
-import androidx.compose.material.icons.filled.ZoomIn
-import androidx.compose.material.icons.filled.ZoomOutMap
-import androidx.compose.material.icons.filled.Flip
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.PlayCircle
-import androidx.compose.material.icons.filled.Headset
-import androidx.compose.material.icons.filled.HdrOff
-import androidx.compose.material.icons.filled.HdrOn
-import androidx.compose.material.icons.filled.BlurOn
-import androidx.compose.material.icons.outlined.BlurOn
-import androidx.compose.material.icons.outlined.Autorenew
-import androidx.compose.ui.draw.rotate
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -70,25 +34,28 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import app.marlboroadvance.mpvex.preferences.PlayerButton
+import app.marlboroadvance.mpvex.preferences.PlayerButtonIcons
 import app.marlboroadvance.mpvex.ui.player.Panels
 import app.marlboroadvance.mpvex.ui.player.PlayerActivity
 import app.marlboroadvance.mpvex.ui.player.PlayerViewModel
+import app.marlboroadvance.mpvex.ui.player.RepeatMode
 import app.marlboroadvance.mpvex.ui.player.Sheets
 import app.marlboroadvance.mpvex.ui.player.VideoAspect
 import app.marlboroadvance.mpvex.ui.player.VideoDynamicRange
 import app.marlboroadvance.mpvex.ui.player.controls.components.ControlsButton
 import app.marlboroadvance.mpvex.ui.player.controls.components.CurrentChapter
-import app.marlboroadvance.mpvex.ui.theme.controlColor
+import app.marlboroadvance.mpvex.ui.player.controls.components.playerButtonNeonGlow
+import app.marlboroadvance.mpvex.ui.player.controls.components.rememberPlayerButtonStyle
 import app.marlboroadvance.mpvex.ui.theme.spacing
 import dev.vivvvek.seeker.Segment
 
@@ -111,14 +78,17 @@ fun RenderPlayerButton(
   viewModel: PlayerViewModel,
   activity: PlayerActivity,
   buttonSize: Dp = 40.dp,
+  customSkipDuration: Int = 10,
 ) {
   val clickEvent = LocalPlayerButtonsClickEvent.current
+  val buttonStyle = rememberPlayerButtonStyle()
+  val iconStyle = buttonStyle.iconStyle
+
   when (button) {
     PlayerButton.BACK_ARROW -> {
       ControlsButton(
-        icon = Icons.AutoMirrored.Default.ArrowBack,
+        icon = PlayerButtonIcons.backArrow(iconStyle),
         onClick = onBackPress,
-        color = if (hideBackground) controlColor else MaterialTheme.colorScheme.onSurface,
         modifier = Modifier.size(buttonSize),
       )
     }
@@ -131,7 +101,8 @@ fun RenderPlayerButton(
           Modifier
             .height(buttonSize)
             .widthIn(max = 220.dp)
-            .clip(RoundedCornerShape(50))
+            .playerButtonNeonGlow(buttonStyle)
+            .clip(buttonStyle.shape)
             .clickable(
               enabled = playlistModeEnabled,
               onClick = {
@@ -139,27 +110,12 @@ fun RenderPlayerButton(
                 onOpenSheet(Sheets.Playlist)
               },
             ),
-        shape = RoundedCornerShape(50),
-        color =
-          if (hideBackground) {
-            Color.Transparent
-          } else {
-            MaterialTheme.colorScheme.surfaceContainer.copy(
-              alpha = 0.55f,
-            )
-          },
-        contentColor = if (hideBackground) controlColor else MaterialTheme.colorScheme.onSurface,
+        shape = buttonStyle.shape,
+        color = buttonStyle.containerColor,
+        contentColor = buttonStyle.contentColor,
         tonalElevation = 0.dp,
         shadowElevation = 0.dp,
-        border =
-          if (hideBackground) {
-            null
-          } else {
-            BorderStroke(
-              1.dp,
-              MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f),
-            )
-          },
+        border = buttonStyle.border,
       ) {
         Row(
           verticalAlignment = Alignment.CenterVertically,
@@ -178,14 +134,14 @@ fun RenderPlayerButton(
               maxLines = 1,
               overflow = TextOverflow.Visible,
               fontFamily = FontFamily.Monospace,
-              color = MaterialTheme.colorScheme.primary,
+              color = buttonStyle.accentColor,
             )
             Text(
               text = Typography.bullet.toString(),
               textAlign = TextAlign.Center,
               style = MaterialTheme.typography.bodyMedium,
               maxLines = 1,
-              color = if (hideBackground) controlColor else MaterialTheme.colorScheme.onSurface,
+              color = buttonStyle.contentColor,
               overflow = TextOverflow.Clip,
             )
           }
@@ -195,7 +151,7 @@ fun RenderPlayerButton(
             overflow = TextOverflow.Ellipsis,
             style = MaterialTheme.typography.bodyMedium,
             fontFamily = FontFamily.Monospace,
-            color = if (hideBackground) controlColor else MaterialTheme.colorScheme.onSurface,
+            color = buttonStyle.contentColor,
             modifier = Modifier.weight(1f, fill = false),
           )
         }
@@ -205,9 +161,8 @@ fun RenderPlayerButton(
     PlayerButton.BOOKMARKS_CHAPTERS -> {
       if (chapters.isNotEmpty()) {
         ControlsButton(
-          Icons.Default.Bookmarks,
+          PlayerButtonIcons.bookmarks(iconStyle),
           onClick = { onOpenSheet(Sheets.Chapters) },
-          color = if (hideBackground) controlColor else MaterialTheme.colorScheme.onSurface,
           modifier = Modifier.size(buttonSize),
         )
       }
@@ -216,18 +171,16 @@ fun RenderPlayerButton(
     PlayerButton.PLAYBACK_SPEED -> {
       if (isSpeedNonOne) {
         Surface(
-          shape = CircleShape,
-          color = if (hideBackground) Color.Transparent else MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.55f),
-          contentColor = if (hideBackground) controlColor else MaterialTheme.colorScheme.onSurface,
+          shape = buttonStyle.shape,
+          color = buttonStyle.containerColor,
+          contentColor = buttonStyle.contentColor,
           tonalElevation = 0.dp,
           shadowElevation = 0.dp,
-          border = if (hideBackground) null else BorderStroke(
-            1.dp,
-            MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f),
-          ),
+          border = buttonStyle.border,
           modifier = Modifier
             .height(buttonSize)
-            .clip(CircleShape)
+            .playerButtonNeonGlow(buttonStyle)
+            .clip(buttonStyle.shape)
             .clickable(
               interactionSource = remember { MutableInteractionSource() },
               indication = ripple(bounded = true),
@@ -246,10 +199,10 @@ fun RenderPlayerButton(
             ),
           ) {
             Icon(
-              imageVector = Icons.Default.Speed,
-              contentDescription = "播放速度",
-              tint = MaterialTheme.colorScheme.primary,
-              modifier = Modifier.size(20.dp),
+              imageVector = PlayerButtonIcons.speed(iconStyle),
+              contentDescription = "Playback speed",
+              tint = buttonStyle.accentColor,
+              modifier = Modifier.size(buttonStyle.iconDp),
             )
             Text(
               text = String.format("%.2fx", playbackSpeed),
@@ -261,9 +214,8 @@ fun RenderPlayerButton(
         }
       } else {
         ControlsButton(
-          icon = Icons.Default.Speed,
+          icon = PlayerButtonIcons.speed(iconStyle),
           onClick = { onOpenSheet(Sheets.PlaybackSpeed) },
-          color = if (hideBackground) controlColor else MaterialTheme.colorScheme.onSurface,
           modifier = Modifier.size(buttonSize),
         )
       }
@@ -271,30 +223,16 @@ fun RenderPlayerButton(
 
     PlayerButton.DECODER -> {
       Surface(
-        shape = CircleShape,
-        color =
-          if (hideBackground) {
-            Color.Transparent
-          } else {
-            MaterialTheme.colorScheme.surfaceContainer.copy(
-              alpha = 0.55f,
-            )
-          },
-        contentColor = if (hideBackground) controlColor else MaterialTheme.colorScheme.onSurface,
+        shape = buttonStyle.shape,
+        color = buttonStyle.containerColor,
+        contentColor = buttonStyle.contentColor,
         tonalElevation = 0.dp,
         shadowElevation = 0.dp,
-        border =
-          if (hideBackground) {
-            null
-          } else {
-            BorderStroke(
-              1.dp,
-              MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f),
-            )
-          },
+        border = buttonStyle.border,
         modifier = Modifier
           .height(buttonSize)
-          .clip(CircleShape)
+          .playerButtonNeonGlow(buttonStyle)
+          .clip(buttonStyle.shape)
           .clickable(
             interactionSource = remember { MutableInteractionSource() },
             indication = ripple(bounded = true),
@@ -318,7 +256,7 @@ fun RenderPlayerButton(
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             style = MaterialTheme.typography.bodyMedium,
-            fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace,
+            fontFamily = FontFamily.Monospace,
           )
         }
       }
@@ -327,29 +265,21 @@ fun RenderPlayerButton(
     PlayerButton.HDR_MODE -> {
       val dynamicRange by viewModel.videoDynamicRange.collectAsState()
       val sdrBoostEnabled by viewModel.sdrHdrBoostEnabled.collectAsState()
-      val hardwarePlusMode by viewModel.hardwarePlusMode.collectAsState()
       val active =
-        if (hardwarePlusMode) {
-          dynamicRange == VideoDynamicRange.HDR
-        } else {
-          viewModel.hdrPipelineAvailable &&
-            (dynamicRange == VideoDynamicRange.HDR ||
-              (dynamicRange == VideoDynamicRange.SDR && sdrBoostEnabled))
-        }
+        dynamicRange == VideoDynamicRange.HDR ||
+          (dynamicRange != VideoDynamicRange.HDR && sdrBoostEnabled)
       ControlsButton(
-        icon = if (active) Icons.Default.HdrOn else Icons.Default.HdrOff,
+        icon = PlayerButtonIcons.hdr(iconStyle, active),
         onClick = viewModel::toggleHdrPlayback,
-        color = if (active) MaterialTheme.colorScheme.primary
-        else if (hideBackground) controlColor else MaterialTheme.colorScheme.onSurface,
+        color = if (active) buttonStyle.accentColor else null,
         modifier = Modifier.size(buttonSize),
       )
     }
 
     PlayerButton.SCREEN_ROTATION -> {
       ControlsButton(
-        icon = Icons.Default.ScreenRotation,
+        icon = PlayerButtonIcons.screenRotation(iconStyle),
         onClick = viewModel::cycleScreenRotations,
-        color = if (hideBackground) controlColor else MaterialTheme.colorScheme.onSurface,
         modifier = Modifier.size(buttonSize),
       )
     }
@@ -370,23 +300,24 @@ fun RenderPlayerButton(
       ) { expanded ->
         if (expanded) {
           Surface(
-            shape = MaterialTheme.shapes.extraLarge,
-            color = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.55f),
-            border = if (hideBackground) null else BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)),
-            modifier = Modifier.height(buttonSize),
+            shape = buttonStyle.shape,
+            color = buttonStyle.containerColor,
+            border = buttonStyle.border,
+            modifier = Modifier
+              .height(buttonSize)
+              .playerButtonNeonGlow(buttonStyle),
           ) {
             Row(
               horizontalArrangement = Arrangement.spacedBy(2.dp),
               verticalAlignment = Alignment.CenterVertically,
               modifier = Modifier.padding(horizontal = 4.dp),
             ) {
-              // Previous frame button
               Surface(
-                shape = CircleShape,
+                shape = buttonStyle.shape,
                 color = Color.Transparent,
                 modifier = Modifier
                   .size(buttonSize - 4.dp)
-                  .clip(CircleShape)
+                  .clip(buttonStyle.shape)
                   .clickable(onClick = {
                     viewModel.frameStepBackward()
                     viewModel.resetFrameNavigationTimer()
@@ -394,39 +325,38 @@ fun RenderPlayerButton(
               ) {
                 Box(contentAlignment = Alignment.Center) {
                   Icon(
-                    imageVector = Icons.Default.FastRewind,
-                    contentDescription = "上一帧",
-                    tint = if (hideBackground) controlColor else MaterialTheme.colorScheme.onSurface,
-                    modifier = Modifier.size(20.dp),
+                    imageVector = PlayerButtonIcons.fastRewind(iconStyle),
+                    contentDescription = "Previous frame",
+                    tint = buttonStyle.contentColor,
+                    modifier = Modifier.size(buttonStyle.iconDp),
                   )
                 }
               }
 
-              // Camera / Loading button
               if (isSnapshotLoading) {
                 Surface(
-                  shape = CircleShape,
-                  color = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.55f),
-                  border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)),
+                  shape = buttonStyle.shape,
+                  color = buttonStyle.containerColor,
+                  border = buttonStyle.border,
                   modifier = Modifier.size(buttonSize - 4.dp),
                 ) {
                   Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize()) {
                     CircularProgressIndicator(
                       modifier = Modifier.size(16.dp),
                       strokeWidth = 2.dp,
-                      color = if (hideBackground) controlColor else MaterialTheme.colorScheme.primary,
+                      color = buttonStyle.accentColor,
                     )
                   }
                 }
               } else {
                 @OptIn(ExperimentalFoundationApi::class)
                 Surface(
-                  shape = CircleShape,
-                  color = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.55f),
-                  border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)),
+                  shape = buttonStyle.shape,
+                  color = buttonStyle.containerColor,
+                  border = buttonStyle.border,
                   modifier = Modifier
                     .size(buttonSize - 4.dp)
-                    .clip(CircleShape)
+                    .clip(buttonStyle.shape)
                     .combinedClickable(
                       onClick = {
                         viewModel.takeSnapshot(context)
@@ -437,22 +367,21 @@ fun RenderPlayerButton(
                 ) {
                   Box(contentAlignment = Alignment.Center) {
                     Icon(
-                      imageVector = Icons.Default.CameraAlt,
-                      contentDescription = "截图",
-                      tint = if (hideBackground) controlColor else MaterialTheme.colorScheme.onSurface,
-                      modifier = Modifier.size(20.dp),
+                      imageVector = PlayerButtonIcons.cameraAlt(iconStyle),
+                      contentDescription = "Take snapshot",
+                      tint = buttonStyle.contentColor,
+                      modifier = Modifier.size(buttonStyle.iconDp),
                     )
                   }
                 }
               }
 
-              // Next frame button
               Surface(
-                shape = CircleShape,
+                shape = buttonStyle.shape,
                 color = Color.Transparent,
                 modifier = Modifier
                   .size(buttonSize - 4.dp)
-                  .clip(CircleShape)
+                  .clip(buttonStyle.shape)
                   .clickable(onClick = {
                     viewModel.frameStepForward()
                     viewModel.resetFrameNavigationTimer()
@@ -460,22 +389,20 @@ fun RenderPlayerButton(
               ) {
                 Box(contentAlignment = Alignment.Center) {
                   Icon(
-                    imageVector = Icons.Default.FastForward,
-                    contentDescription = "下一帧",
-                    tint = if (hideBackground) controlColor else MaterialTheme.colorScheme.onSurface,
-                    modifier = Modifier.size(20.dp),
+                    imageVector = PlayerButtonIcons.fastForward(iconStyle),
+                    contentDescription = "Next frame",
+                    tint = buttonStyle.contentColor,
+                    modifier = Modifier.size(buttonStyle.iconDp),
                   )
                 }
               }
             }
           }
         } else {
-          // Collapsed: Show camera icon button
           ControlsButton(
-            icon = Icons.Default.Camera,
+            icon = PlayerButtonIcons.camera(iconStyle),
             onClick = viewModel::toggleFrameNavigationExpanded,
             onLongClick = { onOpenSheet(Sheets.FrameNavigation) },
-            color = if (hideBackground) controlColor else MaterialTheme.colorScheme.onSurface,
             modifier = Modifier.size(buttonSize),
           )
         }
@@ -486,18 +413,16 @@ fun RenderPlayerButton(
       if (kotlin.math.abs(currentZoom) >= 0.005f) {
         @OptIn(ExperimentalFoundationApi::class)
         Surface(
-          shape = CircleShape,
-          color = if (hideBackground) Color.Transparent else MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.55f),
-          contentColor = if (hideBackground) controlColor else MaterialTheme.colorScheme.onSurface,
+          shape = buttonStyle.shape,
+          color = buttonStyle.containerColor,
+          contentColor = buttonStyle.contentColor,
           tonalElevation = 0.dp,
           shadowElevation = 0.dp,
-          border = if (hideBackground) null else BorderStroke(
-            1.dp,
-            MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f),
-          ),
+          border = buttonStyle.border,
           modifier = Modifier
             .height(buttonSize)
-            .clip(CircleShape)
+            .playerButtonNeonGlow(buttonStyle)
+            .clip(buttonStyle.shape)
             .combinedClickable(
               interactionSource = remember { MutableInteractionSource() },
               indication = ripple(bounded = true),
@@ -520,10 +445,10 @@ fun RenderPlayerButton(
             ),
           ) {
             Icon(
-              imageVector = Icons.Default.ZoomIn,
-              contentDescription = "视频缩放",
-              tint = MaterialTheme.colorScheme.primary,
-              modifier = Modifier.size(20.dp),
+              imageVector = PlayerButtonIcons.zoomIn(iconStyle),
+              contentDescription = "Video zoom",
+              tint = buttonStyle.accentColor,
+              modifier = Modifier.size(buttonStyle.iconDp),
             )
             Text(
               text = String.format("%.0f%%", currentZoom * 100),
@@ -535,13 +460,12 @@ fun RenderPlayerButton(
         }
       } else {
         ControlsButton(
-          Icons.Default.ZoomIn,
+          PlayerButtonIcons.zoomIn(iconStyle),
           onClick = {
             clickEvent()
             onOpenSheet(Sheets.VideoZoom)
           },
           onLongClick = { viewModel.resetVideoZoom() },
-          color = if (hideBackground) controlColor else MaterialTheme.colorScheme.onSurface,
           modifier = Modifier.size(buttonSize),
         )
       }
@@ -549,21 +473,15 @@ fun RenderPlayerButton(
 
     PlayerButton.PICTURE_IN_PICTURE -> {
       ControlsButton(
-        Icons.Default.PictureInPictureAlt,
+        PlayerButtonIcons.pictureInPicture(iconStyle),
         onClick = { activity.enterPipModeHidingOverlay() },
-        color = if (hideBackground) controlColor else MaterialTheme.colorScheme.onSurface,
         modifier = Modifier.size(buttonSize),
       )
     }
 
     PlayerButton.ASPECT_RATIO -> {
       ControlsButton(
-        icon =
-          when (aspect) {
-            VideoAspect.Fit -> Icons.Default.AspectRatio
-            VideoAspect.Stretch -> Icons.Default.ZoomOutMap
-            VideoAspect.Crop -> Icons.Default.FitScreen
-          },
+        icon = PlayerButtonIcons.aspectRatio(iconStyle, aspect),
         onClick = {
           when (aspect) {
             VideoAspect.Fit -> viewModel.changeVideoAspect(VideoAspect.Stretch)
@@ -572,53 +490,47 @@ fun RenderPlayerButton(
           }
         },
         onLongClick = { onOpenSheet(Sheets.AspectRatios) },
-        color = if (hideBackground) controlColor else MaterialTheme.colorScheme.onSurface,
         modifier = Modifier.size(buttonSize),
       )
     }
 
     PlayerButton.LOCK_CONTROLS -> {
       ControlsButton(
-        Icons.Default.LockOpen,
+        PlayerButtonIcons.lockOpen(iconStyle),
         onClick = viewModel::lockControls,
-        color = if (hideBackground) controlColor else MaterialTheme.colorScheme.onSurface,
         modifier = Modifier.size(buttonSize),
       )
     }
 
     PlayerButton.AUDIO_TRACK -> {
       ControlsButton(
-        Icons.Default.Audiotrack,
+        PlayerButtonIcons.audioTrack(iconStyle),
         onClick = { onOpenSheet(Sheets.AudioTracks) },
         onLongClick = { onOpenPanel(Panels.AudioDelay) },
-        color = if (hideBackground) controlColor else MaterialTheme.colorScheme.onSurface,
         modifier = Modifier.size(buttonSize),
       )
     }
 
     PlayerButton.SUBTITLES -> {
       ControlsButton(
-        Icons.Default.Subtitles,
+        PlayerButtonIcons.subtitles(iconStyle),
         onClick = { onOpenSheet(Sheets.SubtitleTracks) },
         onLongClick = { onOpenPanel(Panels.SubtitleDelay) },
-        color = if (hideBackground) controlColor else MaterialTheme.colorScheme.onSurface,
         modifier = Modifier.size(buttonSize),
       )
     }
 
     PlayerButton.MORE_OPTIONS -> {
       ControlsButton(
-        Icons.Default.MoreVert,
+        PlayerButtonIcons.moreOptions(iconStyle),
         onClick = { onOpenSheet(Sheets.More) },
         onLongClick = { onOpenPanel(Panels.VideoFilters) },
-        color = if (hideBackground) controlColor else MaterialTheme.colorScheme.onSurface,
         modifier = Modifier.size(buttonSize),
       )
     }
 
     PlayerButton.CURRENT_CHAPTER -> {
-      if (isPortrait) {
-      } else {
+      if (!isPortrait) {
         AnimatedVisibility(
           chapters.getOrNull(currentChapter ?: 0) != null,
           enter = fadeIn(),
@@ -636,51 +548,29 @@ fun RenderPlayerButton(
 
     PlayerButton.REPEAT_MODE -> {
       val repeatMode by viewModel.repeatMode.collectAsState()
-      val icon = when (repeatMode) {
-        app.marlboroadvance.mpvex.ui.player.RepeatMode.OFF -> Icons.Default.Repeat
-        app.marlboroadvance.mpvex.ui.player.RepeatMode.ONE -> Icons.Default.RepeatOne
-        app.marlboroadvance.mpvex.ui.player.RepeatMode.ALL -> Icons.Default.RepeatOn
-      }
       ControlsButton(
-        icon = icon,
+        icon = PlayerButtonIcons.repeat(iconStyle, repeatMode),
         onClick = viewModel::cycleRepeatMode,
-        color = if (hideBackground) {
-          when (repeatMode) {
-            app.marlboroadvance.mpvex.ui.player.RepeatMode.OFF -> controlColor
-            else -> MaterialTheme.colorScheme.primary
-          }
-        } else {
-          when (repeatMode) {
-            app.marlboroadvance.mpvex.ui.player.RepeatMode.OFF -> MaterialTheme.colorScheme.onSurface
-            else -> MaterialTheme.colorScheme.primary
-          }
-        },
+        color = if (repeatMode == RepeatMode.OFF) null else buttonStyle.accentColor,
         modifier = Modifier.size(buttonSize),
       )
     }
 
     PlayerButton.CUSTOM_SKIP -> {
-      val playerPreferences = org.koin.compose.koinInject<app.marlboroadvance.mpvex.preferences.PlayerPreferences>()
       ControlsButton(
-        icon = Icons.Default.FastForward,
-        onClick = { viewModel.seekBy(playerPreferences.customSkipDuration.get()) },
-        color = if (hideBackground) controlColor else MaterialTheme.colorScheme.onSurface,
+        icon = PlayerButtonIcons.fastForward(iconStyle),
+        onClick = { viewModel.seekBy(customSkipDuration) },
         modifier = Modifier.size(buttonSize),
       )
     }
 
     PlayerButton.SHUFFLE -> {
-      // Only show shuffle button if there's a playlist (more than one video)
       if (viewModel.hasPlaylistSupport()) {
         val shuffleEnabled by viewModel.shuffleEnabled.collectAsState()
         ControlsButton(
-          icon = if (shuffleEnabled) Icons.Default.ShuffleOn else Icons.Default.Shuffle,
+          icon = PlayerButtonIcons.shuffle(iconStyle, shuffleEnabled),
           onClick = viewModel::toggleShuffle,
-          color = if (hideBackground) {
-            if (shuffleEnabled) MaterialTheme.colorScheme.primary else controlColor
-          } else {
-            if (shuffleEnabled) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
-          },
+          color = if (shuffleEnabled) buttonStyle.accentColor else null,
           modifier = Modifier.size(buttonSize),
         )
       }
@@ -689,42 +579,35 @@ fun RenderPlayerButton(
     PlayerButton.MIRROR -> {
       val isMirrored by viewModel.isMirrored.collectAsState()
       ControlsButton(
-        icon = Icons.Default.Flip,
+        icon = PlayerButtonIcons.flip(iconStyle),
         onClick = viewModel::toggleMirroring,
-        color = if (hideBackground) {
-          if (isMirrored) MaterialTheme.colorScheme.primary else controlColor
-        } else {
-          if (isMirrored) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
-        },
+        color = if (isMirrored) buttonStyle.accentColor else null,
         modifier = Modifier.size(buttonSize),
       )
     }
 
     PlayerButton.VERTICAL_FLIP -> {
       val isVerticalFlipped by viewModel.isVerticalFlipped.collectAsState()
-      val vFlipColor = if (hideBackground) {
-        if (isVerticalFlipped) MaterialTheme.colorScheme.primary else controlColor
-      } else {
-        if (isVerticalFlipped) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
-      }
+      val vFlipColor = if (isVerticalFlipped) buttonStyle.accentColor else buttonStyle.contentColor
       Surface(
-        shape = CircleShape,
-        color = if (hideBackground) Color.Transparent else MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.55f),
+        shape = buttonStyle.shape,
+        color = buttonStyle.containerColor,
         contentColor = vFlipColor,
-        border = if (hideBackground) null else BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)),
+        border = buttonStyle.border,
         modifier = Modifier
           .size(buttonSize)
-          .clip(CircleShape)
+          .playerButtonNeonGlow(buttonStyle)
+          .clip(buttonStyle.shape)
           .clickable(onClick = viewModel::toggleVerticalFlip),
       ) {
         Box(contentAlignment = Alignment.Center) {
           Icon(
-            imageVector = Icons.Default.Flip,
-            contentDescription = "垂直翻转",
+            imageVector = PlayerButtonIcons.flip(iconStyle),
+            contentDescription = "Vertical flip",
             tint = vFlipColor,
             modifier = Modifier
               .padding(MaterialTheme.spacing.small)
-              .size(20.dp)
+              .size(buttonStyle.iconDp)
               .rotate(90f),
           )
         }
@@ -747,24 +630,25 @@ fun RenderPlayerButton(
       ) { expanded ->
         if (expanded) {
           Surface(
-            shape = MaterialTheme.shapes.extraLarge,
-            color = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.55f),
-            border = if (hideBackground) null else BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)),
-            modifier = Modifier.height(buttonSize),
+            shape = buttonStyle.shape,
+            color = buttonStyle.containerColor,
+            border = buttonStyle.border,
+            modifier = Modifier
+              .height(buttonSize)
+              .playerButtonNeonGlow(buttonStyle),
           ) {
             Row(
               horizontalArrangement = Arrangement.spacedBy(2.dp),
               verticalAlignment = Alignment.CenterVertically,
               modifier = Modifier.padding(horizontal = 4.dp),
             ) {
-              // Point A Button - always transparent background
               Surface(
-                shape = CircleShape,
+                shape = buttonStyle.shape,
                 color = if (loopA != null) MaterialTheme.colorScheme.tertiaryContainer else Color.Transparent,
                 modifier = Modifier
                   .height(buttonSize - 4.dp)
                   .widthIn(min = buttonSize - 4.dp)
-                  .clip(CircleShape)
+                  .clip(buttonStyle.shape)
                   .clickable(onClick = { viewModel.setLoopA() }),
               ) {
                 Box(contentAlignment = Alignment.Center) {
@@ -775,21 +659,20 @@ fun RenderPlayerButton(
                     color = if (loopA != null) {
                       MaterialTheme.colorScheme.onTertiaryContainer
                     } else {
-                      if (hideBackground) controlColor else MaterialTheme.colorScheme.onSurface
+                      buttonStyle.contentColor
                     },
                     modifier = Modifier.padding(horizontal = if (loopA != null) 8.dp else 0.dp),
                   )
                 }
               }
 
-              // Clear/Close Button - always has background
               Surface(
-                shape = CircleShape,
-                color = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.55f),
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)),
+                shape = buttonStyle.shape,
+                color = buttonStyle.containerColor,
+                border = buttonStyle.border,
                 modifier = Modifier
                   .size(buttonSize - 4.dp)
-                  .clip(CircleShape)
+                  .clip(buttonStyle.shape)
                   .clickable(onClick = {
                     viewModel.clearABLoop()
                     viewModel.toggleABLoopExpanded()
@@ -797,22 +680,21 @@ fun RenderPlayerButton(
               ) {
                 Box(contentAlignment = Alignment.Center) {
                   Icon(
-                    imageVector = Icons.Default.Close,
-                    contentDescription = "清除循环",
-                    tint = MaterialTheme.colorScheme.onSurface,
+                    imageVector = PlayerButtonIcons.close(iconStyle),
+                    contentDescription = "Clear loop",
+                    tint = buttonStyle.contentColor,
                     modifier = Modifier.size(16.dp),
                   )
                 }
               }
 
-              // Point B Button - always transparent background
               Surface(
-                shape = CircleShape,
+                shape = buttonStyle.shape,
                 color = if (loopB != null) MaterialTheme.colorScheme.tertiaryContainer else Color.Transparent,
                 modifier = Modifier
                   .height(buttonSize - 4.dp)
                   .widthIn(min = buttonSize - 4.dp)
-                  .clip(CircleShape)
+                  .clip(buttonStyle.shape)
                   .clickable(onClick = { viewModel.setLoopB() }),
               ) {
                 Box(contentAlignment = Alignment.Center) {
@@ -823,7 +705,7 @@ fun RenderPlayerButton(
                     color = if (loopB != null) {
                       MaterialTheme.colorScheme.onTertiaryContainer
                     } else {
-                      if (hideBackground) controlColor else MaterialTheme.colorScheme.onSurface
+                      buttonStyle.contentColor
                     },
                     modifier = Modifier.padding(horizontal = if (loopB != null) 8.dp else 0.dp),
                   )
@@ -832,26 +714,26 @@ fun RenderPlayerButton(
             }
           }
         } else {
-          // Collapsed: Show Autorenew icon
           Surface(
-            shape = CircleShape,
-            color = if (hideBackground) Color.Transparent else MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.55f),
-            border = if (hideBackground) null else BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)),
+            shape = buttonStyle.shape,
+            color = buttonStyle.containerColor,
+            border = buttonStyle.border,
             modifier = Modifier
               .size(buttonSize)
-              .clip(CircleShape)
+              .playerButtonNeonGlow(buttonStyle)
+              .clip(buttonStyle.shape)
               .clickable(onClick = viewModel::toggleABLoopExpanded),
           ) {
             Box(contentAlignment = Alignment.Center) {
               Icon(
-                imageVector = Icons.Outlined.Autorenew,
-                contentDescription = "A-B 循环",
+                imageVector = PlayerButtonIcons.abLoop(iconStyle),
+                contentDescription = "A-B loop",
                 tint = if (loopA != null && loopB != null) {
-                  MaterialTheme.colorScheme.primary
+                  buttonStyle.accentColor
                 } else {
-                  if (hideBackground) controlColor else MaterialTheme.colorScheme.onSurface
+                  buttonStyle.contentColor
                 },
-                modifier = Modifier.size(24.dp),
+                modifier = Modifier.size(buttonStyle.iconDp),
               )
             }
           }
@@ -861,14 +743,12 @@ fun RenderPlayerButton(
 
     PlayerButton.BACKGROUND_PLAYBACK -> {
       ControlsButton(
-        icon = Icons.Default.Headset,
+        icon = PlayerButtonIcons.backgroundPlayback(iconStyle),
         onClick = { activity.triggerBackgroundPlayback() },
-        color = if (hideBackground) controlColor else MaterialTheme.colorScheme.onSurface,
         modifier = Modifier.size(buttonSize),
       )
     }
 
-    PlayerButton.NONE -> { /* Do nothing */
-    }
+    PlayerButton.NONE -> { /* Do nothing */ }
   }
 }

@@ -73,7 +73,7 @@ fun AspectRatioSheet(
           .padding(vertical = MaterialTheme.spacing.medium),
     ) {
       Text(
-        text = "画面比例",
+        text = "Aspect Ratio",
         style = MaterialTheme.typography.headlineSmall,
         modifier =
           Modifier
@@ -83,7 +83,7 @@ fun AspectRatioSheet(
 
       // Preset ratios
       Text(
-        text = "预设",
+        text = "Presets",
         style = MaterialTheme.typography.titleSmall,
         modifier =
           Modifier
@@ -109,7 +109,7 @@ fun AspectRatioSheet(
       // Custom ratios
       if (customRatios.isNotEmpty()) {
         Text(
-          text = "自定义",
+          text = "Custom",
           style = MaterialTheme.typography.titleSmall,
           modifier =
             Modifier
@@ -166,7 +166,7 @@ private fun AddCustomRatioRow(
         .padding(horizontal = MaterialTheme.spacing.medium),
   ) {
     Text(
-      text = "添加自定义比例（如 16:9）",
+      text = "Add custom ratio (e.g. 16:9)",
       style = MaterialTheme.typography.titleSmall,
       modifier = Modifier.padding(bottom = MaterialTheme.spacing.small),
     )
@@ -183,7 +183,7 @@ private fun AddCustomRatioRow(
           widthText = it.filter { char -> char.isDigit() || char == '.' }
           errorMessage = null
         },
-        label = { Text("宽度") },
+        label = { Text("Width") },
         isError = errorMessage != null,
         keyboardOptions =
           KeyboardOptions(
@@ -209,7 +209,7 @@ private fun AddCustomRatioRow(
           heightText = it.filter { char -> char.isDigit() || char == '.' }
           errorMessage = null
         },
-        label = { Text("高度") },
+        label = { Text("Height") },
         isError = errorMessage != null,
         keyboardOptions =
           KeyboardOptions(
@@ -248,7 +248,7 @@ private fun AddCustomRatioRow(
           }
         },
       ) {
-        Icon(Icons.Default.Add, contentDescription = "添加")
+        Icon(Icons.Default.Add, contentDescription = "Add")
       }
     }
 

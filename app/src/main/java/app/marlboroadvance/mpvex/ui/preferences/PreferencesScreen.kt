@@ -113,7 +113,7 @@ object PreferencesScreen : Screen {
           
           // UI & Appearance Section
           item {
-            PreferenceSectionHeader(title = "界面与外观")
+            PreferenceSectionHeader(title = "Interface & Appearance")
           }
           
           item {
@@ -161,7 +161,7 @@ object PreferencesScreen : Screen {
           
           // Playback & Controls Section
           item {
-            PreferenceSectionHeader(title = "播放与控制")
+            PreferenceSectionHeader(title = "Playback & Controls")
           }
           
           item {
@@ -210,7 +210,7 @@ object PreferencesScreen : Screen {
           
           // File Management Section
           item {
-            PreferenceSectionHeader(title = "文件管理")
+            PreferenceSectionHeader(title = "File Management")
           }
           
           item {
@@ -238,7 +238,7 @@ object PreferencesScreen : Screen {
           
           // Media Settings Section
           item {
-            PreferenceSectionHeader(title = "媒体设置")
+            PreferenceSectionHeader(title = "Media Settings")
           }
           
           item {
@@ -308,7 +308,7 @@ object PreferencesScreen : Screen {
           
           // Advanced & About Section
           item {
-            PreferenceSectionHeader(title = "高级与关于")
+            PreferenceSectionHeader(title = "Advanced & About")
           }
           
           item {

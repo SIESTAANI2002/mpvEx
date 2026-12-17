@@ -104,8 +104,8 @@ private fun PreviewExpandableCard() {
 
   ExpandableCard(
     isExpanded,
-    title = { Text("你好，世界") },
-    content = { Text("示例内容") },
+    title = { Text("Hello, World") },
+    content = { Text("Sample content") },
     onExpand = { isExpanded = it },
   )
 }

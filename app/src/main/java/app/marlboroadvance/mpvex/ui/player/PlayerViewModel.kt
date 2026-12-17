@@ -91,7 +91,7 @@ class PlayerViewModelProviderFactory(
 
 @Suppress("TooManyFunctions")
 class PlayerViewModel(
-  private val host: PlayerHost,
+  private var host: PlayerHost,
 ) : ViewModel(),
   KoinComponent {
   private val playerPreferences: PlayerPreferences by inject()
@@ -190,20 +190,35 @@ class PlayerViewModel(
     MutableStateFlow(host.activeDecoder == Decoder.HWPlus)
   val hardwarePlusMode: StateFlow<Boolean> = _hardwarePlusMode.asStateFlow()
   private val _selectedDecoder =
-    MutableStateFlow(host.activeDecoder)
+    MutableStateFlow(host.requestedDecoder)
   val selectedDecoder: StateFlow<Decoder> = _selectedDecoder.asStateFlow()
   private val _sdrHdrBoostEnabled = MutableStateFlow(decoderPreferences.boostSdrToHdr.get())
   val sdrHdrBoostEnabled: StateFlow<Boolean> = _sdrHdrBoostEnabled.asStateFlow()
-  private var appliedSdrHdrBoost = false
+  private var appliedSdrHdrBoost: Boolean? = null
+  @Volatile
+  private var isMpvActive: Boolean = true
+
+  fun attachHost(newHost: PlayerHost) {
+    host = newHost
+    _selectedDecoder.value = newHost.requestedDecoder
+    _hardwarePlusMode.value = newHost.activeDecoder == Decoder.HWPlus
+    appliedSdrHdrBoost = null
+  }
+
+  fun setMpvActive(active: Boolean) {
+    isMpvActive = active
+  }
 
   init {
     // Keep the seek bar smooth while it is visible, then back off JNI polling when the
     // controls are hidden or playback is paused.
     viewModelScope.launch {
       while (isActive) {
-        val time = MPVLib.getPropertyDouble("time-pos")
-        if (time != null) {
-          _precisePosition.value = time.toFloat()
+        if (isMpvActive) {
+          val time = MPVLib.getPropertyDouble("time-pos")
+          if (time != null) {
+            _precisePosition.value = time.toFloat()
+          }
         }
         val intervalMs = positionPollInterval(paused == true, _controlsShown.value || _seekBarShown.value)
         delay(intervalMs)
@@ -1933,7 +1948,7 @@ class PlayerViewModel(
     val dynamicRange = hdrType.dynamicRange
     if (dynamicRange == VideoDynamicRange.UNKNOWN) {
       _videoDynamicRange.value = VideoDynamicRange.UNKNOWN
-      applySdrHdrBoostIfChanged(false)
+      applySdrHdrBoostIfChanged(_sdrHdrBoostEnabled.value, force = true)
       return
     }
     updateVideoHdrType(hdrType, forceApply = true)
@@ -1944,59 +1959,68 @@ class PlayerViewModel(
     forceApply: Boolean = false,
   ) {
     val dynamicRange = hdrType.dynamicRange
-    if (dynamicRange == VideoDynamicRange.UNKNOWN) return
+    if (dynamicRange == VideoDynamicRange.UNKNOWN) {
+      if (forceApply) {
+        applySdrHdrBoostIfChanged(_sdrHdrBoostEnabled.value, force = true)
+      }
+      return
+    }
     if (!forceApply && hdrType == _videoHdrType.value) return
     _videoHdrType.value = hdrType
     _videoDynamicRange.value = dynamicRange
     applySdrHdrBoostIfChanged(
-      !hardwarePlusMode.value && dynamicRange == VideoDynamicRange.SDR && _sdrHdrBoostEnabled.value,
+      enabled = dynamicRange == VideoDynamicRange.SDR && _sdrHdrBoostEnabled.value,
+      force = forceApply,
     )
   }
 
+  fun onDecoderChanged(
+    requested: Decoder,
+    effective: Decoder,
+  ) {
+    _selectedDecoder.value = requested
+    _hardwarePlusMode.value = effective == Decoder.HWPlus
+    appliedSdrHdrBoost = null
+    updateVideoHdrType(videoHdrType.value, forceApply = true)
+  }
+
   fun selectDecoder(decoder: Decoder) {
-    val hardwarePlus = decoder == Decoder.HWPlus
-    _selectedDecoder.value = decoder
-    _hardwarePlusMode.value = hardwarePlus
-    appliedSdrHdrBoost = false
     host.switchDecoder(decoder)
-    if (!hardwarePlus) {
-      updateVideoHdrType(videoHdrType.value, forceApply = true)
-    }
   }
 
   fun toggleHdrPlayback() {
-    if (hardwarePlusMode.value) {
+    if (_videoDynamicRange.value == VideoDynamicRange.HDR) {
       val message =
-        when (videoHdrType.value) {
-          VideoHdrType.PQ -> host.context.getString(R.string.player_hwplus_hdr_pq)
-          VideoHdrType.HLG -> host.context.getString(R.string.player_hwplus_hdr_hlg)
-          VideoHdrType.BT2020 -> host.context.getString(R.string.player_hwplus_hdr_bt2020)
-          VideoHdrType.SDR -> host.context.getString(R.string.player_hwplus_sdr_hdr_unavailable)
-          VideoHdrType.UNKNOWN -> host.context.getString(R.string.player_hwplus_hdr_identifying)
+        if (hardwarePlusMode.value) {
+          when (videoHdrType.value) {
+            VideoHdrType.PQ -> host.context.getString(R.string.player_hwplus_hdr_pq)
+            VideoHdrType.HLG -> host.context.getString(R.string.player_hwplus_hdr_hlg)
+            VideoHdrType.BT2020 -> host.context.getString(R.string.player_hwplus_hdr_bt2020)
+            VideoHdrType.SDR, VideoHdrType.UNKNOWN -> host.context.getString(R.string.player_hwplus_hdr_identifying)
+          }
+        } else if (hdrPipelineAvailable) {
+          "HDR source is using linear HDR"
+        } else {
+          "HDR source active"
         }
       playerUpdate.value = PlayerUpdates.ShowText(message)
       return
     }
-    if (!hdrPipelineAvailable) {
-      playerUpdate.value = PlayerUpdates.ShowText("此设备不支持线性 HDR")
-      return
-    }
-    when (_videoDynamicRange.value) {
-      VideoDynamicRange.HDR -> playerUpdate.value = PlayerUpdates.ShowText("HDR 片源正在使用线性 HDR")
-      VideoDynamicRange.SDR -> {
-        val enabled = !_sdrHdrBoostEnabled.value
-        _sdrHdrBoostEnabled.value = enabled
-        decoderPreferences.boostSdrToHdr.set(enabled)
-        applySdrHdrBoostIfChanged(enabled)
-        playerUpdate.value = PlayerUpdates.ShowText(if (enabled) "SDR 增强 HDR 已开启" else "SDR 增强 HDR 已关闭")
-      }
-      VideoDynamicRange.UNKNOWN -> playerUpdate.value = PlayerUpdates.ShowText("正在识别视频动态范围")
-    }
+
+    val enabled = !_sdrHdrBoostEnabled.value
+    _sdrHdrBoostEnabled.value = enabled
+    decoderPreferences.boostSdrToHdr.set(enabled)
+    applySdrHdrBoostIfChanged(enabled, force = true)
+    playerUpdate.value =
+      PlayerUpdates.ShowText(if (enabled) "SDR-to-HDR boost enabled" else "SDR-to-HDR boost disabled")
   }
 
-  private fun applySdrHdrBoostIfChanged(enabled: Boolean) {
-    if (!hdrPipelineAvailable || enabled == appliedSdrHdrBoost) return
-    applySdrHdrBoostProperty(enabled)
+  private fun applySdrHdrBoostIfChanged(
+    enabled: Boolean,
+    force: Boolean = false,
+  ) {
+    if (!force && enabled == appliedSdrHdrBoost) return
+    host.applySdrHdrBoost(enabled, _videoHdrType.value)
     appliedSdrHdrBoost = enabled
   }
 

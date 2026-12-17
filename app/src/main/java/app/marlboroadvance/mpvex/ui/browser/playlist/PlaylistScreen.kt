@@ -184,11 +184,11 @@ object PlaylistScreen : Screen {
                   onSearch = { },
                   expanded = false,
                   onExpandedChange = { },
-                  placeholder = { Text("搜索播放列表…") },
+                  placeholder = { Text("Search playlists...") },
                   leadingIcon = {
                     Icon(
                       imageVector = Icons.Filled.Search,
-                      contentDescription = "搜索",
+                      contentDescription = "Search",
                     )
                   },
                   trailingIcon = {
@@ -200,7 +200,7 @@ object PlaylistScreen : Screen {
                     ) {
                       Icon(
                         imageVector = Icons.Filled.Close,
-                        contentDescription = "取消",
+                        contentDescription = "Cancel",
                       )
                     }
                   },
@@ -219,7 +219,7 @@ object PlaylistScreen : Screen {
             }
           } else {
             BrowserTopBar(
-              title = "播放列表",
+              title = "Playlists",
               isInSelectionMode = selectionManager.isInSelectionMode,
               selectedCount = selectionManager.selectedCount,
               totalCount = playlistsWithCount.size,
@@ -246,7 +246,7 @@ object PlaylistScreen : Screen {
             ExtendedFloatingActionButton(
               onClick = { showPlaylistActionSheet = true },
               icon = { Icon(Icons.Filled.Add, contentDescription = null) },
-              text = { Text("创建播放列表") },
+              text = { Text("Create Playlist") },
               modifier = Modifier.padding(bottom = navigationBarHeight)
             )
           }
@@ -262,8 +262,8 @@ object PlaylistScreen : Screen {
           ) {
             EmptyState(
               icon = Icons.Filled.Search,
-              title = "未找到播放列表",
-              message = "请尝试其他搜索词",
+              title = "No playlists found",
+              message = "Try a different search term",
             )
           }
         } else if (playlistsWithCount.isEmpty() && hasCompletedInitialLoad) {
@@ -279,8 +279,8 @@ object PlaylistScreen : Screen {
             ) {
               EmptyState(
                 icon = Icons.AutoMirrored.Outlined.PlaylistAdd,
-                title = "暂无播放列表",
-                message = "创建播放列表或从 m3u URL 添加",
+                title = "No playlists yet",
+                message = "Create a playlist or add one from an m3u URL",
               )
             }
           }
@@ -324,12 +324,12 @@ object PlaylistScreen : Screen {
           var playlistName by remember { mutableStateOf(selectedPlaylist.playlist.name) }
           androidx.compose.material3.AlertDialog(
             onDismissRequest = { showRenameDialog = false },
-            title = { Text("重命名播放列表") },
+            title = { Text("Rename Playlist") },
             text = {
               androidx.compose.material3.OutlinedTextField(
                 value = playlistName,
                 onValueChange = { playlistName = it },
-                label = { Text("播放列表名称") },
+                label = { Text("Playlist Name") },
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth(),
               )
@@ -347,14 +347,14 @@ object PlaylistScreen : Screen {
                 },
                 enabled = playlistName.isNotBlank(),
               ) {
-                Text("重命名")
+                Text("Rename")
               }
             },
             dismissButton = {
               androidx.compose.material3.TextButton(
                 onClick = { showRenameDialog = false },
               ) {
-                Text("取消")
+                Text("Cancel")
               }
             },
           )

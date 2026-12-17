@@ -41,6 +41,11 @@ enum class HdrToysProfile(
         "transfer-function/bt1886.glsl",
       ),
   ),
+  SDR_TO_HDR(
+    targetPrim = "auto",
+    targetTrc = "auto",
+    shaderPaths = listOf("utils/sdr_to_hdr.glsl"),
+  ),
   ;
 
   val shaderOptionsValue: String

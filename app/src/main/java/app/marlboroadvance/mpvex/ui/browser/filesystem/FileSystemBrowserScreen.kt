@@ -510,7 +510,7 @@ fun FileSystemBrowserScreen(path: String? = null) {
                 leadingIcon = {
                   Icon(
                     imageVector = Icons.Filled.Search,
-                    contentDescription = "搜索",
+                    contentDescription = "Search",
                   )
                 },
                 trailingIcon = {
@@ -522,7 +522,7 @@ fun FileSystemBrowserScreen(path: String? = null) {
                   ) {
                     Icon(
                       imageVector = Icons.Filled.Close,
-                      contentDescription = "取消",
+                      contentDescription = "Cancel",
                     )
                   }
                 },
@@ -544,7 +544,7 @@ fun FileSystemBrowserScreen(path: String? = null) {
             title = if (isAtRoot) {
               stringResource(app.marlboroadvance.mpvex.R.string.app_name)
             } else {
-              breadcrumbs.lastOrNull()?.name ?: "树形视图"
+              breadcrumbs.lastOrNull()?.name ?: "Tree View"
             },
             isInSelectionMode = isInSelectionMode,
             selectedCount = selectedCount,
@@ -708,7 +708,7 @@ fun FileSystemBrowserScreen(path: String? = null) {
                     TooltipAnchorPosition.Above
                   }
                 ),
-                tooltip = { PlainTooltip { Text("切换菜单") } },
+                tooltip = { PlainTooltip { Text("Toggle Menu") } },
                 state = rememberTooltipState(),
               ) {
                 ToggleFloatingActionButton(
@@ -740,7 +740,7 @@ fun FileSystemBrowserScreen(path: String? = null) {
                 filePicker.launch(arrayOf("video/*"))
               },
               icon = { Icon(Icons.Filled.FileOpen, contentDescription = null) },
-              text = { Text(text = "打开文件") },
+              text = { Text(text = "Open File") },
             )
 
             FloatingActionButtonMenuItem(
@@ -755,7 +755,7 @@ fun FileSystemBrowserScreen(path: String? = null) {
                 }
               },
               icon = { Icon(Icons.Filled.History, contentDescription = null) },
-              text = { Text(text = "最近播放") },
+              text = { Text(text = "Recently Played") },
             )
 
             FloatingActionButtonMenuItem(
@@ -764,7 +764,7 @@ fun FileSystemBrowserScreen(path: String? = null) {
                 showLinkDialog.value = true
               },
               icon = { Icon(Icons.Filled.Link, contentDescription = null) },
-              text = { Text(text = "打开链接") },
+              text = { Text(text = "Open Link") },
             )
           }
         }
@@ -1223,7 +1223,7 @@ private fun FileSystemBrowserContent(
       ) {
         EmptyState(
           icon = Icons.Filled.Folder,
-          title = "加载目录出错",
+          title = "Error loading directory",
           message = error,
         )
       }
@@ -1236,8 +1236,8 @@ private fun FileSystemBrowserContent(
       ) {
         EmptyState(
           icon = Icons.Filled.FolderOpen,
-          title = "空文件夹",
-          message = "此文件夹不包含视频或子文件夹",
+          title = "Empty folder",
+          message = "This folder contains no videos or subfolders",
         )
       }
     }
@@ -1430,7 +1430,7 @@ private fun FileSystemSearchContent(
               color = MaterialTheme.colorScheme.primary,
             )
             Text(
-              text = if (isAtRoot) "正在搜索所有存储卷..." else "正在搜索...",
+              text = if (isAtRoot) "Searching all storage volumes..." else "Searching...",
               style = MaterialTheme.typography.bodyMedium,
               color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -1445,8 +1445,8 @@ private fun FileSystemSearchContent(
         ) {
           EmptyState(
             icon = Icons.Filled.Search,
-            title = "未找到结果",
-            message = "没有文件或文件夹匹配 \"$searchQuery\"",
+            title = "No results found",
+            message = "No files or folders match \"$searchQuery\"",
           )
         }
       }
@@ -1565,7 +1565,7 @@ fun FileSystemSortDialog(
   SortDialog(
     isOpen = isOpen,
     onDismiss = onDismiss,
-    title = "排序与视图选项",
+    title = "Sort & View Options",
     sortType = folderSortType.displayName,
     onSortTypeChange = { typeName ->
       app.marlboroadvance.mpvex.preferences.FolderSortType.entries.find { it.displayName == typeName }?.let {
@@ -1592,16 +1592,16 @@ fun FileSystemSortDialog(
     getLabelForType = { type, _ ->
       when (type) {
         app.marlboroadvance.mpvex.preferences.FolderSortType.Title.displayName -> Pair("A-Z", "Z-A")
-        app.marlboroadvance.mpvex.preferences.FolderSortType.Date.displayName -> Pair("最旧", "最新")
-        app.marlboroadvance.mpvex.preferences.FolderSortType.Size.displayName -> Pair("最小", "最大")
-        else -> Pair("升序", "降序")
+        app.marlboroadvance.mpvex.preferences.FolderSortType.Date.displayName -> Pair("Oldest", "Newest")
+        app.marlboroadvance.mpvex.preferences.FolderSortType.Size.displayName -> Pair("Smallest", "Largest")
+        else -> Pair("Ascending", "Descending")
       }
     },
     showSortOptions = true,
     viewModeSelector = ViewModeSelector(
-      label = "查看模式",
-      firstOptionLabel = "文件夹",
-      secondOptionLabel = "树形",
+      label = "View Mode",
+      firstOptionLabel = "Folders",
+      secondOptionLabel = "Tree",
       firstOptionIcon = Icons.Filled.ViewModule,
       secondOptionIcon = Icons.Filled.AccountTree,
       isFirstOptionSelected = folderViewMode == app.marlboroadvance.mpvex.preferences.FolderViewMode.AlbumView,
@@ -1616,9 +1616,9 @@ fun FileSystemSortDialog(
       },
     ),
     layoutModeSelector = ViewModeSelector(
-      label = "布局",
-      firstOptionLabel = "列表",
-      secondOptionLabel = "网格",
+      label = "Layout",
+      firstOptionLabel = "List",
+      secondOptionLabel = "Grid",
       firstOptionIcon = Icons.AutoMirrored.Filled.ViewList,
       secondOptionIcon = Icons.Filled.GridView,
       isFirstOptionSelected = true, // Always list mode
@@ -1630,52 +1630,52 @@ fun FileSystemSortDialog(
     enableLayoutModeOptions = false, // Disabled/grayed out
     visibilityToggles = listOf(
       VisibilityToggle(
-        label = "视频缩略图",
+        label = "Video Thumbnails",
         checked = showVideoThumbnails,
         onCheckedChange = { browserPreferences.showVideoThumbnails.set(it) },
       ),
       VisibilityToggle(
-        label = "完整名称",
+        label = "Full Name",
         checked = unlimitedNameLines,
         onCheckedChange = { appearancePreferences.unlimitedNameLines.set(it) },
       ),
       VisibilityToggle(
-        label = "路径",
+        label = "Path",
         checked = showFolderPath,
         onCheckedChange = { browserPreferences.showFolderPath.set(it) },
       ),
       VisibilityToggle(
-        label = "视频总数",
+        label = "Total Videos",
         checked = showTotalVideosChip,
         onCheckedChange = { browserPreferences.showTotalVideosChip.set(it) },
       ),
       VisibilityToggle(
-        label = "文件夹大小",
+        label = "Folder Size",
         checked = showTotalSizeChip,
         onCheckedChange = { browserPreferences.showTotalSizeChip.set(it) },
       ),
       VisibilityToggle(
-        label = "大小",
+        label = "Size",
         checked = showSizeChip,
         onCheckedChange = { browserPreferences.showSizeChip.set(it) },
       ),
       VisibilityToggle(
-        label = "分辨率",
+        label = "Resolution",
         checked = showResolutionChip,
         onCheckedChange = { browserPreferences.showResolutionChip.set(it) },
       ),
       VisibilityToggle(
-        label = "帧率",
+        label = "Frame Rate",
         checked = showFramerateInResolution,
         onCheckedChange = { browserPreferences.showFramerateInResolution.set(it) },
       ),
       VisibilityToggle(
-        label = "字幕",
+        label = "Subtitles",
         checked = showSubtitleIndicator,
         onCheckedChange = { browserPreferences.showSubtitleIndicator.set(it) },
       ),
       VisibilityToggle(
-        label = "进度条",
+        label = "Progress Bar",
         checked = showProgressBar,
         onCheckedChange = { browserPreferences.showProgressBar.set(it) },
       ),

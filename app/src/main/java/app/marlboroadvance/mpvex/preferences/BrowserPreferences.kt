@@ -77,10 +77,10 @@ enum class FolderSortType {
   val displayName: String
     get() =
       when (this) {
-        Title -> "标题"
-        Date -> "日期"
-        Size -> "大小"
-        VideoCount -> "数量"
+        Title -> "Title"
+        Date -> "Date"
+        Size -> "Size"
+        VideoCount -> "Count"
       }
 }
 
@@ -97,10 +97,10 @@ enum class VideoSortType {
   val displayName: String
     get() =
       when (this) {
-        Title -> "标题"
-        Duration -> "时长"
-        Date -> "日期"
-        Size -> "大小"
+        Title -> "Title"
+        Duration -> "Duration"
+        Date -> "Date"
+        Size -> "Size"
       }
 }
 
@@ -115,8 +115,8 @@ enum class FolderViewMode {
   val displayName: String
     get() =
       when (this) {
-        AlbumView -> "文件夹视图"
-        FileManager -> "树形视图"
+        AlbumView -> "Folder View"
+        FileManager -> "Tree View"
       }
 }
 
@@ -125,9 +125,9 @@ enum class MediaLayoutMode {
   GRID,
   ;
 
-  val displayName:  String
+  val displayName: String
     get() = when (this) {
-      LIST -> "列表"
-      GRID -> "网格"
+      LIST -> "List"
+      GRID -> "Grid"
     }
 }

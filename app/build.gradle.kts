@@ -28,31 +28,8 @@ android {
 
     buildConfigField("String", "GIT_SHA", "\"${getCommitSha()}\"")
     buildConfigField("int", "GIT_COUNT", getCommitCount())
-  }
-
-  flavorDimensions += "distribution"
-
-  productFlavors {
-    create("standard") {
-      dimension = "distribution"
-      buildConfigField("boolean", "ENABLE_UPDATE_FEATURE", "true")
-      buildConfigField("boolean", "SCOPED_STORAGE_ONLY", "false")
-    }
-
-    create("playstore") {
-      dimension = "distribution"
-      versionNameSuffix = "-playstore"
-      buildConfigField("boolean", "ENABLE_UPDATE_FEATURE", "false")
-      buildConfigField("boolean", "SCOPED_STORAGE_ONLY", "true")
-    }
-
-    create("fdroid") {
-      dimension = "distribution"
-      versionNameSuffix = "-fdroid"
-      buildConfigField("boolean", "ENABLE_UPDATE_FEATURE", "false")
-      buildConfigField("boolean", "SCOPED_STORAGE_ONLY", "false")
-
-    }
+    buildConfigField("boolean", "ENABLE_UPDATE_FEATURE", "true")
+    buildConfigField("boolean", "SCOPED_STORAGE_ONLY", "false")
   }
 
   dependenciesInfo {
@@ -60,12 +37,12 @@ android {
     includeInBundle = false
   }
 
-  splits {
-    abi {
-      isEnable = true
-      reset()
-      include("arm64-v8a")
-      isUniversalApk = false
+  signingConfigs {
+    create("debugConfig") {
+      storeFile = file("${rootDir}/debug.keystore")
+      storePassword = "android"
+      keyAlias = "androiddebugkey"
+      keyPassword = "android"
     }
   }
 
@@ -90,6 +67,7 @@ android {
     }
 
     named("debug") {
+      signingConfig = signingConfigs.getByName("debugConfig")
       applicationIdSuffix = ".debug"
       versionNameSuffix = "-${getCommitCount()}"
     }
@@ -123,6 +101,15 @@ android {
   @Suppress("UnstableApiUsage")
   androidResources {
     generateLocaleConfig = true
+  }
+
+  splits {
+    abi {
+      isEnable = providers.gradleProperty("arm64Only").orNull?.toBoolean() == true
+      reset()
+      include("arm64-v8a")
+      isUniversalApk = false
+    }
   }
 }
 
@@ -208,7 +195,7 @@ dependencies {
   implementation(libs.truetype.parser)
   implementation(libs.fsaf)
   implementation(libs.mediainfo.lib)
-  implementation(files("libs/mpv-android-lib-v0.0.1.aar"))
+  implementation("io.github.marlboro-advance:mpv-android:1.0.0")
 
   // Network protocol libraries
   implementation(libs.smbj)
@@ -226,7 +213,7 @@ dependencies {
 /* ---------------- Git helpers ---------------- */
 
 fun getCommitCount(): String =
-  runCommand("git rev-list --count HEAD") ?: "0"
+  runCommand("git rev-list --count HEAD")?.toIntOrNull()?.toString() ?: "0"
 
 fun getCommitSha(): String =
   runCommand("git rev-parse --short HEAD") ?: "unknown"
@@ -243,8 +230,8 @@ fun runCommand(command: String): String? =
       .readText()
       .trim()
 
-    process.waitFor()
-    output.ifEmpty { null }
+    val exitCode = process.waitFor()
+    if (exitCode == 0 && output.isNotEmpty()) output else null
   } catch (e: Exception) {
     null
   }

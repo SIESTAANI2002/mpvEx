@@ -255,7 +255,7 @@ private fun NormalTopBar(
         ) {
           Icon(
             Icons.Filled.Search,
-            contentDescription = "搜索",
+            contentDescription = "Search",
             modifier = Modifier.size(24.dp),
             tint = MaterialTheme.colorScheme.secondary,
           )
@@ -281,7 +281,7 @@ private fun NormalTopBar(
         ) {
           Icon(
             Icons.Filled.Settings,
-            contentDescription = "设置",
+            contentDescription = "Settings",
             modifier = Modifier.size(24.dp),
             tint = MaterialTheme.colorScheme.secondary,
           )
@@ -400,7 +400,7 @@ private fun SelectionTopBar(
         ) {
           Icon(
             Icons.Filled.PlayArrow,
-            contentDescription = "播放",
+            contentDescription = "Play",
             modifier = Modifier.size(28.dp),
             tint = MaterialTheme.colorScheme.primary,
           )
@@ -415,7 +415,7 @@ private fun SelectionTopBar(
         ) {
           Icon(
             Icons.AutoMirrored.Filled.PlaylistAdd,
-            contentDescription = "添加到播放列表",
+            contentDescription = "Add to playlist",
             modifier = Modifier.size(28.dp),
             tint = MaterialTheme.colorScheme.secondary,
           )

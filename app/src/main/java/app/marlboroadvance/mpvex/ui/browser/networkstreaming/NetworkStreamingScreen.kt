@@ -117,7 +117,7 @@ object NetworkStreamingScreen : Screen {
     Scaffold(
         topBar = {
           BrowserTopBar(
-            title = "网络",
+            title = "Network",
             isInSelectionMode = false,
             selectedCount = 0,
             totalCount = 0,
@@ -146,7 +146,7 @@ object NetworkStreamingScreen : Screen {
           ExtendedFloatingActionButton(
             onClick = { showAddSheet = true },
             icon = { Icon(Icons.Filled.Add, contentDescription = null) },
-            text = { Text("添加连接") },
+            text = { Text("Add Connection") },
             modifier = Modifier.padding(bottom = navigationBarHeight)
           )
         }
@@ -177,7 +177,7 @@ object NetworkStreamingScreen : Screen {
           item {
             Spacer(modifier = Modifier.height(24.dp))
             Text(
-              text = "本地网络",
+              text = "Local Network",
               style = MaterialTheme.typography.titleLarge,
               fontWeight = FontWeight.Bold,
               color = MaterialTheme.colorScheme.primary,
@@ -208,14 +208,14 @@ object NetworkStreamingScreen : Screen {
                   )
                   Spacer(modifier = Modifier.height(16.dp))
                   Text(
-                    text = "没有网络连接",
+                    text = "No network connections",
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.onSurface, // a
                   )
                   Spacer(modifier = Modifier.height(8.dp))
                   Text(
-                    text = "添加 SMB、FTP 或 WebDAV 连接以浏览网络文件",
+                    text = "Add an SMB, FTP, or WebDAV connection to browse network files",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     textAlign = TextAlign.Center,
@@ -295,7 +295,7 @@ private fun StreamLinkSection(
     modifier = Modifier.fillMaxWidth(),
   ) {
     Text(
-      text = "流媒体链接",
+      text = "Stream Link",
       style = MaterialTheme.typography.titleLarge,
       fontWeight = FontWeight.Bold,
       color = MaterialTheme.colorScheme.primary,
@@ -313,7 +313,7 @@ private fun StreamLinkSection(
         OutlinedTextField(
           value = linkUrl,
           onValueChange = { linkUrl = it },
-          label = { Text("视频 URL") },
+          label = { Text("Video URL") },
           placeholder = {
             Text(
               text = "https://example.com/video.mp4",
@@ -359,7 +359,7 @@ private fun StreamLinkSection(
               modifier = Modifier.padding(end = 8.dp),
             )
             Text(
-              text = "粘贴",
+              text = "Paste",
               fontWeight = FontWeight.Bold,
             )
           }
@@ -383,7 +383,7 @@ private fun StreamLinkSection(
               modifier = Modifier.padding(end = 8.dp),
             )
             Text(
-              text = "播放",
+              text = "Play",
               fontWeight = FontWeight.Bold,
             )
           }

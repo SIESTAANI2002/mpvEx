@@ -141,7 +141,7 @@ object SettingsSearchScreen : Screen {
                             IconButton(onClick = { searchQuery = "" }) {
                                 Icon(
                                     imageVector = Icons.Outlined.Clear,
-                                    contentDescription = "清除",
+                                    contentDescription = "Clear",
                                     tint = MaterialTheme.colorScheme.outline,
                                 )
                             }

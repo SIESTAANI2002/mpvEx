@@ -1,37 +1,36 @@
 package app.marlboroadvance.mpvex.ui.preferences
 
-import android.content.Intent
-import android.net.Uri
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.AlertDialog
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
@@ -64,6 +63,7 @@ object DecoderPreferencesScreen : Screen {
     val isVulkanSupported = remember { VulkanCapabilities.isDeviceSupported(context) }
     var showGpuNextWarning by remember { mutableStateOf(false) }
     var showDecoderPriorityDialog by remember { mutableStateOf(false) }
+    var showDecoderGuideDialog by remember { mutableStateOf(false) }
     Scaffold(
       topBar = {
         TopAppBar(
@@ -119,6 +119,14 @@ object DecoderPreferencesScreen : Screen {
               PreferenceDivider()
 
               val decoderPriority by preferences.decoderPriority.collectAsState()
+              val useVulkan by preferences.useVulkan.collectAsState()
+              val effectivePrioritySummary =
+                if (useVulkan && isVulkanSupported && decoderPriority.firstOrNull() == Decoder.HWPlus) {
+                  val vulkanPriority = decoderPriority.filter { it != Decoder.HWPlus } + Decoder.HWPlus
+                  vulkanPriority.joinToString(" → ") { context.getString(it.titleRes) } + " (Vulkan active)"
+                } else {
+                  decoderPriority.joinToString(" → ") { context.getString(it.titleRes) }
+                }
               Column(
                 modifier =
                   Modifier
@@ -128,7 +136,7 @@ object DecoderPreferencesScreen : Screen {
               ) {
                 Text(stringResource(R.string.pref_decoder_priority_title), style = MaterialTheme.typography.bodyLarge)
                 Text(
-                  decoderPriority.joinToString(" → ") { context.getString(it.titleRes) },
+                  effectivePrioritySummary,
                   color = MaterialTheme.colorScheme.outline,
                   style = MaterialTheme.typography.bodyMedium,
                 )
@@ -137,18 +145,14 @@ object DecoderPreferencesScreen : Screen {
               PreferenceDivider()
 
               val gpuNext by preferences.gpuNext.collectAsState()
-              val useVulkan by preferences.useVulkan.collectAsState() // Added to check Vulkan state
               SwitchPreference(
                 value = gpuNext,
                 onValueChange = { enabled ->
-                    if (enabled && !gpuNext && !useVulkan) { // Only show warning if Vulkan is disabled
-                        showGpuNextWarning = true
-                    } else {
-                        preferences.gpuNext.set(enabled)
-                        if (enabled && !useVulkan) { // Only disable Anime4K if Vulkan is disabled
-                            preferences.enableAnime4K.set(false)
-                        }
-                    }
+                  if (enabled && !gpuNext && !useVulkan) {
+                    showGpuNextWarning = true
+                  } else {
+                    preferences.gpuNext.set(enabled)
+                  }
                 },
                 title = { Text(stringResource(R.string.pref_decoder_gpu_next_title)) },
                 summary = {
@@ -160,91 +164,68 @@ object DecoderPreferencesScreen : Screen {
               )
 
               if (showGpuNextWarning) {
-                  AlertDialog(
-                      onDismissRequest = { showGpuNextWarning = false },
-                      title = { Text(stringResource(R.string.pref_decoder_gpu_next_enable_title)) },
-                      text = {
-                          Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                              Text(stringResource(R.string.pref_decoder_gpu_next_warning))
-                              Text(stringResource(R.string.pref_decoder_gpu_next_purple_screen_fix))
-                              
-                              Surface(
-                                  color = MaterialTheme.colorScheme.errorContainer,
-                                  shape = MaterialTheme.shapes.small
-                              ) {
-                                  Column(modifier = Modifier.padding(8.dp)) {
-                                      Text(
-                                          text = stringResource(R.string.pref_anime4k_incompatibility),
-                                          style = MaterialTheme.typography.titleSmall,
-                                          color = MaterialTheme.colorScheme.onErrorContainer
-                                      )
-                                      Text(
-                                          text = stringResource(R.string.pref_anime4k_gpu_next_error),
-                                          style = MaterialTheme.typography.bodySmall,
-                                          color = MaterialTheme.colorScheme.onErrorContainer
-                                      )
-                                  }
-                              }
-                          }
+                AlertDialog(
+                  onDismissRequest = { showGpuNextWarning = false },
+                  title = { Text(stringResource(R.string.pref_decoder_gpu_next_enable_title)) },
+                  text = {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                      Text(stringResource(R.string.pref_decoder_gpu_next_warning))
+                      Text(stringResource(R.string.pref_decoder_gpu_next_purple_screen_fix))
+                    }
+                  },
+                  confirmButton = {
+                    Button(
+                      onClick = {
+                        preferences.gpuNext.set(true)
+                        showGpuNextWarning = false
                       },
-                      confirmButton = {
-                          Button(onClick = {
-                              preferences.gpuNext.set(true)
-                              preferences.enableAnime4K.set(false) // Ensure Anime4K is disabled on confirmation
-                              showGpuNextWarning = false
-                          }) {
-                              Text(stringResource(R.string.pref_decoder_gpu_next_enable_anyway))
-                          }
-                      },
-                      dismissButton = {
-                          TextButton(onClick = { showGpuNextWarning = false }) {
-                              Text(stringResource(R.string.generic_cancel))
-                          }
-                      }
-                  )
+                    ) {
+                      Text(stringResource(R.string.pref_decoder_gpu_next_enable_anyway))
+                    }
+                  },
+                  dismissButton = {
+                    TextButton(onClick = { showGpuNextWarning = false }) {
+                      Text(stringResource(R.string.generic_cancel))
+                    }
+                  },
+                )
               }
 
               PreferenceDivider()
 
-              // val useVulkan by preferences.useVulkan.collectAsState() // Moved up for gpuNext logic
               SwitchPreference(
                 value = useVulkan,
                 onValueChange = { enabled ->
                   preferences.useVulkan.set(enabled)
-                  // When Vulkan is disabled, ensure Anime4K and GPU Next are not both enabled
-                  if (!enabled) {
-                    val anime4kEnabled = preferences.enableAnime4K.get()
-                    val gpuNextEnabled = preferences.gpuNext.get()
-                    if (anime4kEnabled && gpuNextEnabled) {
-                      // Disable GPU Next to keep Anime4K
-                      preferences.gpuNext.set(false)
-                    }
-                  }
                 },
                 enabled = isVulkanSupported,
-                title = { Text(stringResource(R.string.pref_decoder_vulkan_title) + " (Experimental)") },
+                title = { Text(stringResource(R.string.pref_decoder_vulkan_title)) },
                 summary = {
-                  Column {
+                  Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text(
                       stringResource(
-                        if (isVulkanSupported) R.string.pref_decoder_vulkan_summary
-                        else R.string.pref_decoder_vulkan_not_supported
+                        if (isVulkanSupported) {
+                          R.string.pref_decoder_vulkan_summary
+                        } else {
+                          R.string.pref_decoder_vulkan_not_supported
+                        },
                       ),
-                      color = if (isVulkanSupported) MaterialTheme.colorScheme.outline
-                             else MaterialTheme.colorScheme.error,
+                      color =
+                        if (isVulkanSupported) {
+                          MaterialTheme.colorScheme.outline
+                        } else {
+                          MaterialTheme.colorScheme.error
+                        },
                     )
                     Text(
                       text = stringResource(R.string.pref_decoder_guide_link),
                       color = MaterialTheme.colorScheme.primary,
                       style = MaterialTheme.typography.bodySmall,
                       textDecoration = TextDecoration.Underline,
-                      modifier = Modifier.clickable {
-                        val intent = Intent(
-                          Intent.ACTION_VIEW,
-                          Uri.parse("https://github.com/yaodao0yaodao/mpvEx-CN/blob/master/docs/Decoder-and-Battery.zh-CN.md"),
-                        )
-                        context.startActivity(intent)
-                      },
+                      modifier =
+                        Modifier
+                          .clickable { showDecoderGuideDialog = true }
+                          .padding(vertical = 4.dp),
                     )
                   }
                 },
@@ -280,41 +261,6 @@ object DecoderPreferencesScreen : Screen {
                     stringResource(R.string.pref_decoder_yuv420p_summary),
                     color = MaterialTheme.colorScheme.outline,
                   )
-                },
-              )
-
-              PreferenceDivider()
-              
-              val enableAnime4K by preferences.enableAnime4K.collectAsState()
-              SwitchPreference(
-                value = enableAnime4K,
-                onValueChange = { enabled ->
-                    preferences.enableAnime4K.set(enabled)
-                    if (enabled && !useVulkan) { // Only disable GPU Next if Vulkan is disabled
-                        preferences.gpuNext.set(false)
-                    }
-                },
-                title = { Text(stringResource(R.string.pref_anime4k_title)) },
-                summary = {
-                  Column {
-                    Text(
-                      stringResource(R.string.pref_anime4k_summary),
-                      color = MaterialTheme.colorScheme.outline,
-                    )
-                    Text(
-                      text = stringResource(R.string.pref_anime4k_guide_link),
-                      color = MaterialTheme.colorScheme.primary,
-                      style = MaterialTheme.typography.bodySmall,
-                      textDecoration = TextDecoration.Underline,
-                      modifier = Modifier.clickable {
-                        val intent = Intent(
-                          Intent.ACTION_VIEW,
-                          Uri.parse("https://github.com/yaodao0yaodao/mpvEx-CN/blob/master/docs/Anime4K.zh-CN.md"),
-                        )
-                        context.startActivity(intent)
-                      }
-                    )
-                  }
                 },
               )
             }
@@ -379,5 +325,65 @@ object DecoderPreferencesScreen : Screen {
         },
       )
     }
+
+    if (showDecoderGuideDialog) {
+      AlertDialog(
+        onDismissRequest = { showDecoderGuideDialog = false },
+        title = {
+          Text(
+            text = stringResource(R.string.pref_decoder_guide_link),
+            fontWeight = FontWeight.Bold,
+          )
+        },
+        text = {
+          Column(
+            modifier = Modifier.verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+          ) {
+            GuideSection(
+              title = "Recommended Smooth & Battery Setup",
+              body = "For smooth playback and low heat on most phones, use MPV Profile = Fast, classic gpu (gpu-next Off), Use Vulkan = Off (unless needed), and keep custom shaders empty.",
+            )
+            GuideSection(
+              title = "Decoder Priority (Auto Mode)",
+              body = "Decoder Priority controls the fallback order tried when playback opens in Auto mode. Switching decoders inside the video player overrides only the current playback session without altering your saved priority.",
+            )
+            GuideSection(
+              title = "HW+ vs HW vs SW",
+              body = "• Hardware decoding+ (HW+): Uses zero-copy OpenGL surfaces for high-bitrate 4K video with minimal battery use.\n• Hardware decoding (HW): Copies frames cleanly from hardware MediaCodec; supports Vulkan and works reliably on all renderers.\n• Software decoding (SW): CPU decoding for maximum codec compatibility when hardware fails.",
+            )
+            GuideSection(
+              title = "Use Vulkan & gpu-next",
+              body = "Vulkan is a modern GPU graphics API (separate from video decoding). Because HW+ zero-copy uses OpenGL only, enabling Use Vulkan automatically switches Auto mode to Hardware decoding (HW) so Vulkan remains active.",
+            )
+          }
+        },
+        confirmButton = {
+          TextButton(onClick = { showDecoderGuideDialog = false }) {
+            Text(stringResource(R.string.generic_ok))
+          }
+        },
+      )
+    }
+  }
+}
+
+@Composable
+private fun GuideSection(
+  title: String,
+  body: String,
+) {
+  Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+    Text(
+      text = title,
+      style = MaterialTheme.typography.titleSmall,
+      fontWeight = FontWeight.SemiBold,
+      color = MaterialTheme.colorScheme.primary,
+    )
+    Text(
+      text = body,
+      style = MaterialTheme.typography.bodySmall,
+      color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
   }
 }
