@@ -38,17 +38,25 @@ class MPVView(
   private var hardwarePlusHdrShaderPaths: List<String> = emptyList()
   private var sdrBoostShaderPaths: List<String> = emptyList()
   private var isLinearHdrPipelineActive: Boolean = false
+  var isVulkanBackendActive: Boolean = false
+    private set
   private var isSurfaceAttached: Boolean = false
   private var lastSurfaceWidth: Int = 0
   private var lastSurfaceHeight: Int = 0
   private var pausedRedrawRunnable: Runnable? = null
+  private var restoreBrightnessRunnable: Runnable? = null
 
   var isExiting = false
+  var forceOpenGlOverride = false
+  var onSurfaceReadyForPlayback: ((Int, Int) -> Unit)? = null
   var decoderOverride: Decoder? = null
   var requestedDecoder: Decoder = Decoder.Auto
     private set
   var activeDecoder: Decoder = Decoder.HWPlus
     private set
+
+  fun isSurfaceReadyForPlayback(): Boolean =
+    isSurfaceAttached && !isExiting && holder.surface.isValid && lastSurfaceWidth > 0 && lastSurfaceHeight > 0
 
   fun updateDecoderState(requested: Decoder, active: Decoder) {
     requestedDecoder = requested
@@ -57,7 +65,20 @@ class MPVView(
 
   override fun surfaceCreated(holder: SurfaceHolder) {
     isSurfaceAttached = true
+    val w = width
+    val h = height
+    if (w > 0 && h > 0 && !isExiting) {
+      lastSurfaceWidth = w
+      lastSurfaceHeight = h
+      // Push dimensions before super.surfaceCreated re-enables vo so Vulkan/libplacebo
+      // never attempts swapchain creation with an unknown surface size.
+      runCatching { MPVLib.setPropertyString("android-surface-size", "${w}x${h}") }
+    }
     super.surfaceCreated(holder)
+    if (w > 0 && h > 0 && !isExiting) {
+      runCatching { MPVLib.setPropertyString("android-surface-size", "${w}x${h}") }
+      onSurfaceReadyForPlayback?.invoke(w, h)
+    }
   }
 
   override fun surfaceChanged(
@@ -71,34 +92,63 @@ class MPVView(
     val sizeChanged = width != lastSurfaceWidth || height != lastSurfaceHeight
     lastSurfaceWidth = width
     lastSurfaceHeight = height
-    if (!sizeChanged || !isSurfaceAttached || isExiting) return
+    if (!isSurfaceAttached || isExiting) return
+    runCatching { MPVLib.setPropertyString("android-surface-size", "${width}x${height}") }
+    onSurfaceReadyForPlayback?.invoke(width, height)
+    if (!sizeChanged) return
+    schedulePausedSurfaceSync(width, height)
+  }
 
+  fun requestPausedSurfaceSync() {
+    if (!isSurfaceAttached || isExiting) return
+    val w = width.takeIf { it > 0 } ?: lastSurfaceWidth
+    val h = height.takeIf { it > 0 } ?: lastSurfaceHeight
+    if (w > 0 && h > 0) {
+      schedulePausedSurfaceSync(w, h)
+    }
+  }
+
+  private fun cancelPendingSurfaceRedraw() {
     pausedRedrawRunnable?.let { removeCallbacks(it) }
-    val runnable =
+    pausedRedrawRunnable = null
+    restoreBrightnessRunnable?.let { removeCallbacks(it) }
+    restoreBrightnessRunnable = null
+  }
+
+  private fun schedulePausedSurfaceSync(fallbackWidth: Int, fallbackHeight: Int) {
+    cancelPendingSurfaceRedraw()
+    val redraw =
       Runnable {
-        if (!isSurfaceAttached || isExiting) return@Runnable
+        pausedRedrawRunnable = null
+        if (!isSurfaceAttached || isExiting || !holder.surface.isValid) return@Runnable
+        val targetWidth = width.takeIf { it > 0 } ?: fallbackWidth
+        val targetHeight = height.takeIf { it > 0 } ?: fallbackHeight
         runCatching {
-          MPVLib.setPropertyString("android-surface-size", "${width}x${height}")
+          MPVLib.setPropertyString("android-surface-size", "${targetWidth}x${targetHeight}")
           if (MPVLib.getPropertyBoolean("pause") == true) {
-            val basePanscan = MPVLib.getPropertyDouble("panscan") ?: 0.0
-            val nudged = if (basePanscan >= 0.9999) basePanscan - 0.0001 else basePanscan + 0.0001
-            MPVLib.setPropertyDouble("panscan", nudged)
-            postOnAnimation {
-              if (isSurfaceAttached && !isExiting) {
-                runCatching { MPVLib.setPropertyDouble("panscan", basePanscan) }
+            val baseBrightness = MPVLib.getPropertyDouble("brightness") ?: 0.0
+            val nudgedBrightness = if (baseBrightness >= 99.9) baseBrightness - 0.01 else baseBrightness + 0.01
+            MPVLib.setPropertyDouble("brightness", nudgedBrightness)
+            val restore =
+              Runnable {
+                restoreBrightnessRunnable = null
+                if (!isSurfaceAttached || isExiting) return@Runnable
+                runCatching {
+                  MPVLib.setPropertyDouble("brightness", baseBrightness)
+                }
               }
-            }
+            restoreBrightnessRunnable = restore
+            postOnAnimation(restore)
           }
         }
       }
-    pausedRedrawRunnable = runnable
-    postOnAnimation(runnable)
+    pausedRedrawRunnable = redraw
+    postOnAnimation(redraw)
   }
 
   override fun surfaceDestroyed(holder: SurfaceHolder) {
     isSurfaceAttached = false
-    pausedRedrawRunnable?.let { removeCallbacks(it) }
-    pausedRedrawRunnable = null
+    cancelPendingSurfaceRedraw()
     super.surfaceDestroyed(holder)
   }
 
@@ -109,8 +159,8 @@ class MPVView(
    */
   fun detachSurfaceForDecoderRestart() {
     isSurfaceAttached = false
-    pausedRedrawRunnable?.let { removeCallbacks(it) }
-    pausedRedrawRunnable = null
+    onSurfaceReadyForPlayback = null
+    cancelPendingSurfaceRedraw()
     holder.removeCallback(this)
     runCatching {
       MPVLib.setPropertyString("vo", "null")
@@ -189,22 +239,30 @@ class MPVView(
     MPVLib.setOptionString("profile", profile)
     val priority = decoderPreferences.decoderPriority.get()
     val vulkanSupported = VulkanCapabilities.isDeviceSupported(context)
-    val vulkanRequested = vulkanSupported && decoderPreferences.useVulkan.get()
+    val vulkanEnabled = !forceOpenGlOverride && decoderPreferences.useVulkan.get()
+    val vulkanRequested = vulkanSupported && vulkanEnabled
     requestedDecoder = decoderOverride ?: Decoder.Auto
     activeDecoder = resolveEffectiveDecoder(requestedDecoder, priority, vulkanActive = vulkanRequested)
     val hardwarePlusMode = activeDecoder == Decoder.HWPlus
     val backend =
       selectRendererBackend(
         gpuNextEnabled = decoderPreferences.gpuNext.get(),
-        vulkanEnabled = decoderPreferences.useVulkan.get(),
+        vulkanEnabled = vulkanEnabled,
         vulkanSupported = vulkanSupported,
         hardwarePlusMode = hardwarePlusMode,
+        forceOpenGl = forceOpenGlOverride,
       )
+    isVulkanBackendActive = backend.gpuApi == "vulkan"
     isLinearHdrPipelineActive =
-      !hardwarePlusMode && backend.videoOutput == "gpu-next" && backend.gpuApi == "vulkan"
+      !hardwarePlusMode && backend.videoOutput == "gpu-next" && isVulkanBackendActive
     setVo(backend.videoOutput)
     MPVLib.setOptionString("gpu-api", backend.gpuApi)
     MPVLib.setOptionString("gpu-context", backend.gpuContext)
+    if (isVulkanBackendActive) {
+      safeVulkanCompatOptions().forEach { (option, value) ->
+        MPVLib.setOptionString(option, value)
+      }
+    }
 
     if (hardwarePlusMode) {
       applyHardwarePlusHdrOutputOptions(VideoHdrType.UNKNOWN, runtime = false)
@@ -215,38 +273,56 @@ class MPVView(
         // detecting SDR can make the first HDR frames appear washed out.
         boostSdrToHdr = false,
       )
+      if (isVulkanBackendActive) {
+        // Defer HDR swapchain colorspace hints on Vulkan 1.1 drivers until actual HDR metadata loads.
+        MPVLib.setOptionString("target-colorspace-hint", "auto")
+      }
     }
 
-    // HW+ is a distinct zero-copy/OpenGL mode. When Vulkan is enabled or non-HW+
-    // is active, omit zero-copy mediacodec from fallback so Vulkan/GPU contexts stay aligned.
+    // Pass real fallback lists (e.g. HW+ -> HW -> SW) when auto-fallback is enabled
+    // so streams rejected by MediaCodec decode smoothly in SW.
+    val autoFallback = decoderPreferences.autoFallbackToSw.get()
     MPVLib.setOptionString(
       "hwdec",
       initialHwdecValue(
         selectedDecoder = decoderOverride,
         decoderPriority = priority,
-        vulkanActive = vulkanRequested && !hardwarePlusMode,
+        vulkanActive = isVulkanBackendActive && !hardwarePlusMode,
+        autoFallbackToSw = autoFallback,
       ),
     )
     MPVLib.setOptionString("hwdec-codecs", "all")
 
-    if (decoderPreferences.useYUV420P.get()) {
+    // Skip software format=yuv420p conversion on Vulkan (prevents swapchain black screens)
+    // and on SW (avoids extra per-frame CPU pixel copies that cause stutter).
+    val applyYuv420p =
+      shouldApplyYuv420pFilter(
+        useYuv420pPref = decoderPreferences.useYUV420P.get(),
+        activeDecoder = activeDecoder,
+        vulkanActive = isVulkanBackendActive,
+      )
+    if (applyYuv420p) {
       MPVLib.setOptionString("vf", "format=yuv420p")
     }
 
-    // Smooth playback defaults: avoid CPU film-grain overhead, keep A/V synced cleanly,
-    // allow frame dropping on slow frames, and buffer readahead smoothly.
+    // Smooth playback defaults: explicit multi-core SW threads, direct rendering when safe,
+    // clean A/V sync, smart framedrop on SW, and generous mobile cache for high-bitrate streams.
+    val swThreads = optimalSwDecoderThreads(Runtime.getRuntime().availableProcessors())
     MPVLib.setOptionString("video-sync", "audio")
-    MPVLib.setOptionString("framedrop", "vo")
+    MPVLib.setOptionString("framedrop", smoothFramedropMode(activeDecoder))
     MPVLib.setOptionString("interpolation", "no")
-    MPVLib.setOptionString("vd-lavc-dr", "yes")
+    MPVLib.setOptionString("vd-lavc-dr", if (applyYuv420p || isVulkanBackendActive) "no" else "yes")
+    MPVLib.setOptionString("vd-lavc-threads", swThreads.toString())
+    MPVLib.setOptionString("vd-lavc-skiploopfilter", swSkipLoopFilterMode(activeDecoder))
     MPVLib.setOptionString("vd-lavc-film-grain", "auto")
     MPVLib.setOptionString("cache", "yes")
-    MPVLib.setOptionString("demuxer-readahead-secs", "10")
+    MPVLib.setOptionString("demuxer-readahead-secs", "15")
+    MPVLib.setOptionString("cache-secs", "15")
 
     // Cap demuxer cache for mobile to prevent memory issues
-    val cacheMegs = if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O_MR1) 64 else 32
+    val cacheMegs = if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O_MR1) 96 else 32
     MPVLib.setOptionString("demuxer-max-bytes", "${cacheMegs * 1024 * 1024}")
-    MPVLib.setOptionString("demuxer-max-back-bytes", "${cacheMegs * 1024 * 1024}")
+    MPVLib.setOptionString("demuxer-max-back-bytes", "${(cacheMegs / 2) * 1024 * 1024}")
 
     val logLevel = if (advancedPreferences.verboseLogging.get()) "v" else "warn"
     MPVLib.setOptionString("msg-level", "all=$logLevel")
@@ -261,7 +337,23 @@ class MPVView(
     screenshotDir.mkdirs()
     MPVLib.setOptionString("screenshot-directory", screenshotDir.path)
 
-    VideoFilters.entries.forEach {
+    val initialEffectiveFilters =
+      computeEffectiveVideoFilters(
+        brightness = decoderPreferences.brightnessFilter.get(),
+        saturation = decoderPreferences.saturationFilter.get(),
+        contrast = decoderPreferences.contrastFilter.get(),
+        gamma = decoderPreferences.gammaFilter.get(),
+        hue = decoderPreferences.hueFilter.get(),
+        sharpness = decoderPreferences.sharpnessFilter.get(),
+        sdrHdrLookActive = decoderPreferences.boostSdrToHdr.get(),
+      )
+    MPVLib.setOptionString(VideoFilters.BRIGHTNESS.mpvProperty, initialEffectiveFilters.brightness.toString())
+    MPVLib.setOptionString(VideoFilters.SATURATION.mpvProperty, initialEffectiveFilters.saturation.toString())
+    MPVLib.setOptionString(VideoFilters.CONTRAST.mpvProperty, initialEffectiveFilters.contrast.toString())
+    MPVLib.setOptionString(VideoFilters.GAMMA.mpvProperty, initialEffectiveFilters.gamma.toString())
+    MPVLib.setOptionString(VideoFilters.HUE.mpvProperty, initialEffectiveFilters.hue.toString())
+    MPVLib.setOptionString(VideoFilters.SHARPNESS.mpvProperty, initialEffectiveFilters.sharpness.toString())
+    DebandSettings.entries.forEach {
       MPVLib.setOptionString(it.mpvProperty, it.preference(decoderPreferences).get().toString())
     }
 
@@ -313,10 +405,24 @@ class MPVView(
   }
 
   override fun postInitOptions() {
+    applyEffectiveVideoFilters(sdrHdrLookActive = decoderPreferences.boostSdrToHdr.get())
+    DebandSettings.entries.forEach { debandSetting ->
+      MPVLib.setPropertyInt(debandSetting.mpvProperty, debandSetting.preference(decoderPreferences).get())
+    }
     when (decoderPreferences.debanding.get()) {
-      Debanding.None -> {}
-      Debanding.CPU -> MPVLib.command("vf", "add", "@deband:gradfun=radius=12")
-      Debanding.GPU -> MPVLib.setOptionString("deband", "yes")
+      Debanding.None -> {
+        MPVLib.setPropertyString("deband", "no")
+        runCatching { MPVLib.command("vf", "remove", "@deband") }
+      }
+      Debanding.CPU -> {
+        MPVLib.setPropertyString("deband", "no")
+        runCatching { MPVLib.command("vf", "remove", "@deband") }
+        MPVLib.command("vf", "add", "@deband:gradfun=radius=12")
+      }
+      Debanding.GPU -> {
+        runCatching { MPVLib.command("vf", "remove", "@deband") }
+        MPVLib.setPropertyString("deband", "yes")
+      }
     }
 
     advancedPreferences.enabledStatisticsPage.get().let {
@@ -535,9 +641,10 @@ class MPVView(
     val vulkanSupported = VulkanCapabilities.isDeviceSupported(context)
     return selectRendererBackend(
       gpuNextEnabled = decoderPreferences.gpuNext.get(),
-      vulkanEnabled = decoderPreferences.useVulkan.get(),
+      vulkanEnabled = !forceOpenGlOverride && decoderPreferences.useVulkan.get(),
       vulkanSupported = vulkanSupported,
       hardwarePlusMode = hardwarePlusMode,
+      forceOpenGl = forceOpenGlOverride,
     )
   }
 
@@ -572,6 +679,7 @@ class MPVView(
 
   fun applyHardwarePlusHdrForSource(sourceType: VideoHdrType) {
     if (activeDecoder != Decoder.HWPlus) return
+    val boostSdr = decoderPreferences.boostSdrToHdr.get()
     val profile = sourceType.hdrToysProfile
     hardwarePlusHdrShaderPaths =
       if (sourceType.dynamicRange == VideoDynamicRange.HDR) {
@@ -580,29 +688,54 @@ class MPVView(
       } else {
         emptyList()
       }
-    applyHardwarePlusHdrOutputOptions(sourceType, runtime = true)
+    val sdrHdrLookActive = sourceType.dynamicRange != VideoDynamicRange.HDR && boostSdr
+    applyHardwarePlusHdrOutputOptions(
+      sourceType = sourceType,
+      runtime = true,
+      boostSdrToHdr = sdrHdrLookActive,
+    )
+    applyEffectiveVideoFilters(sdrHdrLookActive = sdrHdrLookActive)
     applyShaderStack(
       backend = RendererBackend(if (decoderPreferences.gpuNext.get()) "gpu-next" else "gpu", "opengl", "android"),
       runtime = true,
     )
   }
 
+  private fun applyEffectiveVideoFilters(sdrHdrLookActive: Boolean) {
+    val effective =
+      computeEffectiveVideoFilters(
+        brightness = decoderPreferences.brightnessFilter.get(),
+        saturation = decoderPreferences.saturationFilter.get(),
+        contrast = decoderPreferences.contrastFilter.get(),
+        gamma = decoderPreferences.gammaFilter.get(),
+        hue = decoderPreferences.hueFilter.get(),
+        sharpness = decoderPreferences.sharpnessFilter.get(),
+        sdrHdrLookActive = sdrHdrLookActive,
+      )
+    MPVLib.setPropertyInt(VideoFilters.BRIGHTNESS.mpvProperty, effective.brightness)
+    MPVLib.setPropertyInt(VideoFilters.SATURATION.mpvProperty, effective.saturation)
+    MPVLib.setPropertyInt(VideoFilters.CONTRAST.mpvProperty, effective.contrast)
+    MPVLib.setPropertyInt(VideoFilters.GAMMA.mpvProperty, effective.gamma)
+    MPVLib.setPropertyInt(VideoFilters.HUE.mpvProperty, effective.hue)
+    MPVLib.setPropertyDouble(VideoFilters.SHARPNESS.mpvProperty, effective.sharpness)
+  }
+
   fun applySdrHdrBoost(enabled: Boolean, sourceType: VideoHdrType) {
     val shouldEnable = enabled && sourceType.dynamicRange != VideoDynamicRange.HDR
-    if (isLinearHdrPipelineActive) {
-      if (sdrBoostShaderPaths.isNotEmpty()) {
-        sdrBoostShaderPaths = emptyList()
-        applyShaderStack(currentBackend(), runtime = true)
-      }
-      applySdrHdrBoostProperty(shouldEnable)
-    } else {
-      sdrBoostShaderPaths =
-        if (shouldEnable) {
-          hdrToysManager.getShaderPaths(HdrToysProfile.SDR_TO_HDR)
-        } else {
-          emptyList()
-        }
+    // Clear any legacy SDR-to-HDR GLSL shader tints and keep SDR colorspace standard (no washed-out PQ haze).
+    if (sdrBoostShaderPaths.isNotEmpty()) {
+      sdrBoostShaderPaths = emptyList()
       applyShaderStack(currentBackend(), runtime = true)
     }
+    if (isLinearHdrPipelineActive) {
+      applySdrHdrBoostProperty(shouldEnable)
+    } else {
+      applyHardwarePlusHdrOutputOptions(
+        sourceType = sourceType,
+        runtime = true,
+        boostSdrToHdr = shouldEnable,
+      )
+    }
+    applyEffectiveVideoFilters(sdrHdrLookActive = shouldEnable)
   }
 }

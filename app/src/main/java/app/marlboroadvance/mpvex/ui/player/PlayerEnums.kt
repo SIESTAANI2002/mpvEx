@@ -110,6 +110,13 @@ enum class PlayerButtonCustomMode(
   Custom(R.string.player_button_mode_custom),
 }
 
+enum class DefaultPlayerButtonStyle(
+  @StringRes val titleRes: Int,
+) {
+  GlassGlow(R.string.player_button_default_style_glass_glow),
+  Classic(R.string.player_button_default_style_classic),
+}
+
 enum class PlayerButtonStyleMode(
   @StringRes val titleRes: Int,
 ) {
@@ -132,10 +139,33 @@ enum class PlayerButtonShape(
 enum class PlayerButtonIconStyle(
   @StringRes val titleRes: Int,
 ) {
-  Rounded(R.string.player_button_icon_rounded),
-  Filled(R.string.player_button_icon_filled),
-  Outlined(R.string.player_button_icon_outlined),
-  TwoTone(R.string.player_button_icon_twotone),
+  Classic(R.string.player_button_icon_classic),
+  Minimal(R.string.player_button_icon_minimal),
+  Expressive(R.string.player_button_icon_expressive),
+  Studio(R.string.player_button_icon_studio),
+}
+
+enum class VerticalSliderStyle(
+  @StringRes val titleRes: Int,
+) {
+  Classic(R.string.slider_style_classic),
+  SleekPill(R.string.slider_style_sleek_pill),
+  Segmented(R.string.slider_style_segmented),
+  Minimal(R.string.slider_style_minimal),
+  NeonGlow(R.string.slider_style_neon_glow),
+}
+
+enum class PlayerRotationMode {
+  Auto,
+  Portrait,
+  Landscape,
+}
+
+enum class PlayerStatusOverlayPosition(
+  @StringRes val titleRes: Int,
+) {
+  Top(R.string.player_status_overlay_position_top),
+  Bottom(R.string.player_status_overlay_position_bottom),
 }
 
 enum class PlayerButtonIconSize(
@@ -216,6 +246,56 @@ enum class FilterPreset(
     hue = 0,
     sharpness = 0,
   ),
+  ANIME_VIVID(
+    displayName = "Anime Vivid",
+    description = "Rich cel colors and crisp contrast for anime",
+    brightness = 2,
+    saturation = 24,
+    contrast = 14,
+    gamma = -2,
+    hue = 0,
+    sharpness = 1,
+  ),
+  ANIME_CRISP(
+    displayName = "Anime Crisp",
+    description = "Sharp line-art clarity with balanced colors",
+    brightness = 0,
+    saturation = 10,
+    contrast = 8,
+    gamma = 0,
+    hue = 0,
+    sharpness = 2,
+  ),
+  GHIBLI_STYLE(
+    displayName = "Ghibli Style",
+    description = "Soft, dreamy anime-inspired colors",
+    brightness = 8,
+    saturation = 15,
+    contrast = -5,
+    gamma = 5,
+    hue = 5,
+    sharpness = 0,
+  ),
+  ANIME_OLED(
+    displayName = "Anime OLED",
+    description = "Inky blacks and vivid anime highlights for AMOLED",
+    brightness = -6,
+    saturation = 22,
+    contrast = 22,
+    gamma = -8,
+    hue = 0,
+    sharpness = 1,
+  ),
+  ANIME_NIGHT(
+    displayName = "Anime Night",
+    description = "Gentle warm anime tone for late-night viewing",
+    brightness = -14,
+    saturation = -4,
+    contrast = 6,
+    gamma = -6,
+    hue = 8,
+    sharpness = 0,
+  ),
   VIVID(
     displayName = "Vivid",
     description = "Enhanced colors with crisp detail",
@@ -294,16 +374,6 @@ enum class FilterPreset(
     contrast = 10,
     gamma = 0,
     hue = 20,
-    sharpness = 0,
-  ),
-  GHIBLI_STYLE(
-    displayName = "Ghibli Style",
-    description = "Soft, dreamy anime-inspired colors",
-    brightness = 8,
-    saturation = 15,
-    contrast = -5,
-    gamma = 5,
-    hue = 5,
     sharpness = 0,
   ),
   NEON_POP(

@@ -812,6 +812,7 @@ fun GestureHandler(
           var gestureType: String? = null
           var hasStartedSeeking = false
           var initialVideoPosition = 0f
+          var latestTargetPosition = 0f
           var wasPlayerAlreadyPaused = false
           // Use the sensitivity preference instead of hardcoded value
           val seekSensitivity = horizontalSwipeSensitivity
@@ -828,60 +829,54 @@ fun GestureHandler(
                   val deltaY = currentPosition.y - startPosition.y
                   val timeSinceStart = System.currentTimeMillis() - startTime
 
-                  // Only activate if this is clearly a horizontal gesture
-                  // and not conflicting with other gestures
-                  if (gestureType == null && 
-                      abs(deltaX) > 30f && 
-                      abs(deltaX) > abs(deltaY) * 2f && // Must be strongly horizontal
-                      timeSinceStart > 100L && // Avoid conflicts with double-tap
-                      !isLongPressing && // Don't conflict with long press
-                      !isDynamicSpeedControlActive && // Don't conflict with speed control
-                      panelShown == Panels.None) { // Only when no panels are shown
-                    
+                  // Activate promptly for clearly horizontal gestures without conflicting with other gestures
+                  if (gestureType == null &&
+                      abs(deltaX) > 24f &&
+                      abs(deltaX) > abs(deltaY) * 1.8f &&
+                      timeSinceStart > 60L &&
+                      !isLongPressing &&
+                      !isDynamicSpeedControlActive &&
+                      panelShown == Panels.None) {
+
                     gestureType = "horizontal_seek"
                     hasStartedSeeking = true
                     initialVideoPosition = position?.toFloat() ?: 0f
-                    
+                    latestTargetPosition = initialVideoPosition
+
                     // Pause before seeking to prevent decoder stalls
                     wasPlayerAlreadyPaused = paused ?: false
                     if (!wasPlayerAlreadyPaused) {
                       viewModel.pause()
                     }
-                    
-                    // Show seekbar and start seeking mode (same as seekbar scrubbing)
+
                     viewModel.showSeekBar()
                     change.consume()
                   }
 
                   if (gestureType == "horizontal_seek" && hasStartedSeeking) {
-                    // Calculate seek amount based on horizontal movement
                     val seekAmount = deltaX * seekSensitivity
                     val targetPosition = (initialVideoPosition + seekAmount).coerceAtLeast(0f)
                     val maxDuration = duration?.toFloat() ?: 0f
                     val clampedPosition = targetPosition.coerceAtMost(maxDuration)
-                    
-                    // Use the same seeking mechanism as seekbar scrubbing
-                    // This will update the seekbar position and provide live preview
-                    viewModel.seekTo(clampedPosition.toInt())
-                    
-                    // Format and display time position updates
+                    latestTargetPosition = clampedPosition
+
+                    // Throttled live keyframe preview for instant MX Player-style scrubbing
+                    viewModel.seekPreviewKeyframe(clampedPosition.toInt())
+
                     val currentPos = clampedPosition.toInt()
                     val seekDelta = (clampedPosition - initialVideoPosition).toInt()
-                    
                     val currentTimeStr = formatSeekTime(currentPos)
-                    
-                    // Format seek delta with +/- prefix
-                    val deltaStr = if (seekDelta >= 0) {
-                      "+${formatSeekTime(seekDelta)}"
-                    } else {
-                      "-${formatSeekTime(-seekDelta)}"
-                    }
-                    
-                    // Use PlayerUpdates system like zoom updates
-                    viewModel.playerUpdate.update { 
+                    val deltaStr =
+                      if (seekDelta >= 0) {
+                        "+${formatSeekTime(seekDelta)}"
+                      } else {
+                        "-${formatSeekTime(-seekDelta)}"
+                      }
+
+                    viewModel.playerUpdate.update {
                       PlayerUpdates.HorizontalSeek(currentTimeStr, deltaStr)
                     }
-                    
+
                     change.consume()
                   }
                 }
@@ -890,7 +885,9 @@ fun GestureHandler(
               // Multi-finger detected, cancel horizontal seek
               if (hasStartedSeeking) {
                 hasStartedSeeking = false
-                // Clean up seeking state without showing controls
+                if (!wasPlayerAlreadyPaused) {
+                  viewModel.unpause()
+                }
                 viewModel.playerUpdate.update { PlayerUpdates.None }
                 viewModel.hideSeekBar()
               }
@@ -898,16 +895,12 @@ fun GestureHandler(
             }
           } while (event.changes.any { it.pressed })
 
-          // Apply the final seek when gesture ends
+          // Snap cleanly to the final position when gesture ends
           if (hasStartedSeeking) {
-            // Unpause if it wasn't paused before seeking
-            if (!wasPlayerAlreadyPaused) {
-              viewModel.unpause()
-            }
-            
-            // Clear the horizontal seek update and hide seekbar after a short delay
+            viewModel.seekFinish(latestTargetPosition.toInt(), wasPlayerAlreadyPaused)
+
             coroutineScope.launch {
-              delay(300)
+              delay(220)
               viewModel.playerUpdate.update { PlayerUpdates.None }
               viewModel.hideSeekBar()
             }

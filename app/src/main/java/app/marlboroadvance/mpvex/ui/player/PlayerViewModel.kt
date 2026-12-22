@@ -74,6 +74,47 @@ internal fun positionPollInterval(
     else -> 500L
   }
 
+internal fun rotationModeForOrientationPreference(orientation: PlayerOrientation): PlayerRotationMode =
+  when (orientation) {
+    PlayerOrientation.Portrait,
+    PlayerOrientation.ReversePortrait,
+    PlayerOrientation.SensorPortrait,
+      -> PlayerRotationMode.Portrait
+    PlayerOrientation.Landscape,
+    PlayerOrientation.ReverseLandscape,
+    PlayerOrientation.SensorLandscape,
+      -> PlayerRotationMode.Landscape
+    PlayerOrientation.Free,
+    PlayerOrientation.Video,
+      -> PlayerRotationMode.Auto
+  }
+
+internal fun computeNextRotationCycle(
+  currentMode: PlayerRotationMode,
+  isCurrentlyLandscape: Boolean,
+  anchorStartedInLandscape: Boolean?,
+): Pair<PlayerRotationMode, Boolean?> =
+  when (currentMode) {
+    PlayerRotationMode.Auto -> {
+      val target = if (isCurrentlyLandscape) PlayerRotationMode.Portrait else PlayerRotationMode.Landscape
+      target to isCurrentlyLandscape
+    }
+    PlayerRotationMode.Portrait -> {
+      if (anchorStartedInLandscape == false) {
+        PlayerRotationMode.Auto to null
+      } else {
+        PlayerRotationMode.Landscape to anchorStartedInLandscape
+      }
+    }
+    PlayerRotationMode.Landscape -> {
+      if (anchorStartedInLandscape == true) {
+        PlayerRotationMode.Auto to null
+      } else {
+        PlayerRotationMode.Portrait to anchorStartedInLandscape
+      }
+    }
+  }
+
 class PlayerViewModelProviderFactory(
   private val host: PlayerHost,
 ) : ViewModelProvider.Factory {
@@ -355,6 +396,20 @@ class PlayerViewModel(
   private val _isVerticalFlipped = MutableStateFlow(false)
   val isVerticalFlipped: StateFlow<Boolean> = _isVerticalFlipped.asStateFlow()
 
+  // Screen rotation state synced with Settings -> Player -> Orientation
+  private val _rotationMode =
+    MutableStateFlow(rotationModeForOrientationPreference(playerPreferences.orientation.get()))
+  val rotationMode: StateFlow<PlayerRotationMode> = _rotationMode.asStateFlow()
+  private var rotationCycleAnchorLandscape: Boolean? = null
+
+  // Background playback armed state (toggles playback continuation on back/minimize without forcing minimize)
+  private val _isBackgroundPlaybackArmed =
+    MutableStateFlow(audioPreferences.automaticBackgroundPlayback.get())
+  val isBackgroundPlaybackArmed: StateFlow<Boolean> = _isBackgroundPlaybackArmed.asStateFlow()
+
+  private val _isOverlayPositionPreview = MutableStateFlow(false)
+  val isOverlayPositionPreview: StateFlow<Boolean> = _isOverlayPositionPreview.asStateFlow()
+
   init {
     // Track selection is now handled by TrackSelector in PlayerActivity
     
@@ -401,6 +456,18 @@ class PlayerViewModel(
           MPVLib.setPropertyString("hr-seek", if (shouldUsePreciseSeeking) "yes" else "no")
           MPVLib.setPropertyString("hr-seek-framedrop", if (shouldUsePreciseSeeking) "no" else "yes")
         }
+      }
+    }
+
+    viewModelScope.launch {
+      playerPreferences.orientation.changes().collect { orientation ->
+        syncOrientationWithPreference(orientation)
+      }
+    }
+
+    viewModelScope.launch {
+      audioPreferences.automaticBackgroundPlayback.changes().collect { enabled ->
+        _isBackgroundPlaybackArmed.value = enabled
       }
     }
   }
@@ -928,8 +995,86 @@ class PlayerViewModel(
 
   // ==================== Seeking ====================
 
+  private var lastSeekPreviewDispatchMs: Long = 0L
+  private var lastSeekPreviewSec: Int = Int.MIN_VALUE
+
   fun seekBy(offset: Int) {
     coalesceSeek(offset)
+  }
+
+  /**
+   * Instant MX Player-style swipe scrubbing: updates the visible seekbar/HUD position
+   * every frame while throttling keyframe seeks to libmpv so the decoder queue never stalls.
+   */
+  fun seekPreviewKeyframe(position: Int) {
+    val maxDuration = (duration ?: 0).coerceAtLeast(0)
+    var clampedPosition = position.coerceIn(0, if (maxDuration > 0) maxDuration else Int.MAX_VALUE)
+    val loopA = _abLoopA.value
+    val loopB = _abLoopB.value
+    if (loopA != null && loopB != null) {
+      val min = minOf(loopA.toInt(), loopB.toInt())
+      val max = maxOf(loopA.toInt(), loopB.toInt())
+      clampedPosition = clampedPosition.coerceIn(min, max)
+    }
+
+    _precisePosition.value = clampedPosition.toFloat()
+
+    val now = android.os.SystemClock.uptimeMillis()
+    if (
+      !shouldDispatchSeekPreview(
+        nowMs = now,
+        lastDispatchMs = lastSeekPreviewDispatchMs,
+        targetSec = clampedPosition,
+        lastTargetSec = lastSeekPreviewSec,
+      )
+    ) {
+      return
+    }
+    lastSeekPreviewDispatchMs = now
+    lastSeekPreviewSec = clampedPosition
+
+    seekCoalesceJob?.cancel()
+    pendingSeekOffset = 0
+    viewModelScope.launch(Dispatchers.IO) {
+      runCatching {
+        MPVLib.command("seek", clampedPosition.toString(), "absolute+keyframes")
+      }
+    }
+  }
+
+  /**
+   * Commits the final position when a horizontal swipe scrub finishes.
+   */
+  fun seekFinish(
+    position: Int,
+    wasAlreadyPaused: Boolean,
+  ) {
+    lastSeekPreviewDispatchMs = 0L
+    lastSeekPreviewSec = Int.MIN_VALUE
+    seekCoalesceJob?.cancel()
+    pendingSeekOffset = 0
+    viewModelScope.launch(Dispatchers.IO) {
+      val maxDuration = MPVLib.getPropertyInt("duration") ?: 0
+      var clampedPosition = position.coerceIn(0, maxDuration)
+      val loopA = _abLoopA.value
+      val loopB = _abLoopB.value
+      if (loopA != null && loopB != null) {
+        val min = minOf(loopA.toInt(), loopB.toInt())
+        val max = maxOf(loopA.toInt(), loopB.toInt())
+        clampedPosition = clampedPosition.coerceIn(min, max)
+      }
+      val seekMode =
+        if (playerPreferences.usePreciseSeeking.get()) "absolute+exact" else "absolute+keyframes"
+      runCatching {
+        MPVLib.command("seek", clampedPosition.toString(), seekMode)
+      }
+      _precisePosition.value = clampedPosition.toFloat()
+      if (!wasAlreadyPaused) {
+        withContext(Dispatchers.Main) {
+          unpause()
+        }
+      }
+    }
   }
 
   fun seekTo(position: Int) {
@@ -1164,23 +1309,60 @@ class PlayerViewModel(
     playerUpdate.value = PlayerUpdates.AspectRatio
   }
 
-  // ==================== Screen Rotation ====================
+  // ==================== Screen Rotation & Background Playback ====================
+
+  fun syncOrientationWithPreference(orientation: PlayerOrientation) {
+    rotationCycleAnchorLandscape = null
+    _rotationMode.value = rotationModeForOrientationPreference(orientation)
+  }
 
   fun cycleScreenRotations() {
-    // Temporarily cycle orientation WITHOUT modifying preferences
-    // Preferences remain the single source of truth and will be reapplied on next video
-    host.hostRequestedOrientation =
-      when (host.hostRequestedOrientation) {
-        ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE,
-        ActivityInfo.SCREEN_ORIENTATION_REVERSE_LANDSCAPE,
-        ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE,
-        -> {
-          ActivityInfo.SCREEN_ORIENTATION_SENSOR_PORTRAIT
-        }
-        else -> {
-          ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
-        }
+    val isCurrentlyLandscape =
+      host.context.resources.configuration.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
+    val (nextMode, nextAnchor) =
+      computeNextRotationCycle(
+        currentMode = _rotationMode.value,
+        isCurrentlyLandscape = isCurrentlyLandscape,
+        anchorStartedInLandscape = rotationCycleAnchorLandscape,
+      )
+    rotationCycleAnchorLandscape = nextAnchor
+    _rotationMode.value = nextMode
+
+    when (nextMode) {
+      PlayerRotationMode.Portrait -> {
+        host.hostRequestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_PORTRAIT
+        playerUpdate.value = PlayerUpdates.ShowText("Orientation: Portrait")
       }
+      PlayerRotationMode.Landscape -> {
+        host.hostRequestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+        playerUpdate.value = PlayerUpdates.ShowText("Orientation: Landscape")
+      }
+      PlayerRotationMode.Auto -> {
+        if (playerPreferences.orientation.get() == PlayerOrientation.Free) {
+          host.applyConfiguredOrientation()
+        } else {
+          host.hostRequestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR
+        }
+        playerUpdate.value = PlayerUpdates.ShowText("Orientation: Auto")
+      }
+    }
+  }
+
+  fun toggleBackgroundPlaybackArmed() {
+    val updated = !_isBackgroundPlaybackArmed.value
+    _isBackgroundPlaybackArmed.value = updated
+    playerUpdate.value =
+      PlayerUpdates.ShowText(
+        if (updated) "Background playback: On" else "Background playback: Off",
+      )
+  }
+
+  fun disarmBackgroundPlayback() {
+    _isBackgroundPlaybackArmed.value = false
+  }
+
+  fun setOverlayPositionPreview(previewing: Boolean) {
+    _isOverlayPositionPreview.value = previewing
   }
 
   // ==================== Gesture Handling ====================
@@ -1999,9 +2181,9 @@ class PlayerViewModel(
             VideoHdrType.SDR, VideoHdrType.UNKNOWN -> host.context.getString(R.string.player_hwplus_hdr_identifying)
           }
         } else if (hdrPipelineAvailable) {
-          "HDR source is using linear HDR"
+          "Real HDR active (Vulkan)"
         } else {
-          "HDR source active"
+          "Real HDR active"
         }
       playerUpdate.value = PlayerUpdates.ShowText(message)
       return
@@ -2010,9 +2192,17 @@ class PlayerViewModel(
     val enabled = !_sdrHdrBoostEnabled.value
     _sdrHdrBoostEnabled.value = enabled
     decoderPreferences.boostSdrToHdr.set(enabled)
+    if (enabled && (host.requestedDecoder != Decoder.HWPlus || host.activeDecoder != Decoder.HWPlus)) {
+      host.switchDecoder(Decoder.HWPlus)
+    }
     applySdrHdrBoostIfChanged(enabled, force = true)
-    playerUpdate.value =
-      PlayerUpdates.ShowText(if (enabled) "SDR-to-HDR boost enabled" else "SDR-to-HDR boost disabled")
+    val label =
+      if (enabled) {
+        "OLED HDR look enabled (HW+)"
+      } else {
+        "HDR mode disabled"
+      }
+    playerUpdate.value = PlayerUpdates.ShowText(label)
   }
 
   private fun applySdrHdrBoostIfChanged(
@@ -2027,6 +2217,17 @@ class PlayerViewModel(
   override fun onCleared() {
     super.onCleared()
   }
+}
+
+internal fun shouldDispatchSeekPreview(
+  nowMs: Long,
+  lastDispatchMs: Long,
+  targetSec: Int,
+  lastTargetSec: Int,
+  throttleMs: Long = 60L,
+): Boolean {
+  if (targetSec == lastTargetSec) return false
+  return (nowMs - lastDispatchMs) >= throttleMs
 }
 
 // Extension functions

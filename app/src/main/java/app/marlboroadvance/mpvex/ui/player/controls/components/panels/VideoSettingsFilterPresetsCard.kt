@@ -25,6 +25,9 @@ import app.marlboroadvance.mpvex.preferences.DecoderPreferences
 import app.marlboroadvance.mpvex.preferences.preference.collectAsState
 import app.marlboroadvance.mpvex.presentation.components.ExpandableCard
 import app.marlboroadvance.mpvex.ui.player.FilterPreset
+import app.marlboroadvance.mpvex.ui.player.VideoDynamicRange
+import app.marlboroadvance.mpvex.ui.player.classifyVideoHdrType
+import app.marlboroadvance.mpvex.ui.player.computeEffectiveVideoFilters
 import app.marlboroadvance.mpvex.ui.player.controls.CARDS_MAX_WIDTH
 import app.marlboroadvance.mpvex.ui.player.controls.panelCardsColors
 import app.marlboroadvance.mpvex.ui.theme.spacing
@@ -92,13 +95,29 @@ fun VideoSettingsFilterPresetsCard(modifier: Modifier = Modifier) {
               decoderPreferences.hueFilter.set(preset.hue)
               decoderPreferences.sharpnessFilter.set(preset.sharpness)
 
-              // Apply to MPV
-              MPVLib.setPropertyInt("brightness", preset.brightness)
-              MPVLib.setPropertyInt("saturation", preset.saturation)
-              MPVLib.setPropertyInt("contrast", preset.contrast)
-              MPVLib.setPropertyInt("gamma", preset.gamma)
-              MPVLib.setPropertyInt("hue", preset.hue)
-              MPVLib.setPropertyInt("sharpen", preset.sharpness)
+              // Apply preset values to MPV (layered with OLED HDR-look if active on SDR)
+              val isSdr =
+                classifyVideoHdrType(
+                  transfer = MPVLib.getPropertyString("video-params/gamma"),
+                  primaries = MPVLib.getPropertyString("video-params/primaries"),
+                  signalPeak = MPVLib.getPropertyDouble("video-params/sig-peak"),
+                ).dynamicRange != VideoDynamicRange.HDR
+              val effective =
+                computeEffectiveVideoFilters(
+                  brightness = preset.brightness,
+                  saturation = preset.saturation,
+                  contrast = preset.contrast,
+                  gamma = preset.gamma,
+                  hue = preset.hue,
+                  sharpness = preset.sharpness,
+                  sdrHdrLookActive = isSdr && decoderPreferences.boostSdrToHdr.get(),
+                )
+              MPVLib.setPropertyInt("brightness", effective.brightness)
+              MPVLib.setPropertyInt("saturation", effective.saturation)
+              MPVLib.setPropertyInt("contrast", effective.contrast)
+              MPVLib.setPropertyInt("gamma", effective.gamma)
+              MPVLib.setPropertyInt("hue", effective.hue)
+              MPVLib.setPropertyDouble("sharpen", effective.sharpness)
             },
             label = { Text(preset.displayName) },
             leadingIcon = null,

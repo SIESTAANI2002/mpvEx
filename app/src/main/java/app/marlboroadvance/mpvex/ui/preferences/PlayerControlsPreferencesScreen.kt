@@ -172,8 +172,6 @@ object PlayerControlsPreferencesScreen : Screen {
 
           item {
             PreferenceCard {
-
-            
               PreferenceCategoryWithEditButton(
                 title = stringResource(id = R.string.pref_layout_portrait_bottom_controls),
                 onClick = {
@@ -181,55 +179,6 @@ object PlayerControlsPreferencesScreen : Screen {
                 },
               )
               PreferenceIconSummary(buttons = portraitBottomButtons)
-            }
-          }
-          
-          // Seekbar Section
-          item {
-            PreferenceSectionHeader(title = "Seekbar Style")
-          }
-
-          item {
-            val seekbarStyle by appearancePrefs.seekbarStyle.collectAsState()
-            
-            PreferenceCard {
-              SeekbarStyle.entries.forEachIndexed { index, style ->
-                ListItem(
-                  headlineContent = {
-                    Text(text = stringResource(style.titleRes))
-                  },
-                  trailingContent = {
-                    RadioButton(
-                      selected = seekbarStyle == style,
-                      onClick = null
-                    )
-                  },
-                  colors = androidx.compose.material3.ListItemDefaults.colors(
-                    containerColor = MaterialTheme.colorScheme.surfaceContainer,
-                  ),
-                  modifier = Modifier
-                    .clickable { appearancePrefs.seekbarStyle.set(style) }
-                )
-                if (index < SeekbarStyle.entries.size - 1) {
-                  PreferenceDivider()
-                }
-              }
-            }
-          }
-          
-          // Button Style & Pill Section
-          item {
-            PreferenceSectionHeader(title = "Button Style & Pill")
-          }
-
-          item {
-            PreferenceCard {
-              Box(modifier = Modifier.padding(16.dp)) {
-                app.marlboroadvance.mpvex.ui.player.controls.components.PlayerButtonStyleEditorContent(
-                  appearancePreferences = appearancePrefs,
-                  showLivePreview = true,
-                )
-              }
             }
           }
 

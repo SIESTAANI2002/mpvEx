@@ -78,10 +78,14 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.Shadow
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInParent
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.LayoutDirection
@@ -92,6 +96,7 @@ import androidx.constraintlayout.compose.Dimension
 import app.marlboroadvance.mpvex.R
 import app.marlboroadvance.mpvex.preferences.AppearancePreferences
 import app.marlboroadvance.mpvex.preferences.AudioPreferences
+import app.marlboroadvance.mpvex.preferences.PlayerButtonIcons
 import app.marlboroadvance.mpvex.preferences.PlayerPreferences
 import app.marlboroadvance.mpvex.preferences.preference.collectAsState
 import app.marlboroadvance.mpvex.preferences.preference.deleteAndGet
@@ -108,6 +113,7 @@ import app.marlboroadvance.mpvex.ui.player.controls.components.CompactSpeedIndic
 import app.marlboroadvance.mpvex.ui.player.controls.components.ControlsButton
 import app.marlboroadvance.mpvex.ui.player.controls.components.LocalPlayerButtonStyle
 import app.marlboroadvance.mpvex.ui.player.controls.components.MultipleSpeedPlayerUpdate
+import app.marlboroadvance.mpvex.ui.player.controls.components.PlayerStatusOverlay
 import app.marlboroadvance.mpvex.ui.player.controls.components.ResolvedPlayerButtonStyle
 import app.marlboroadvance.mpvex.ui.player.controls.components.SeekPlayerUpdate
 import app.marlboroadvance.mpvex.ui.player.controls.components.SeekbarWithTimers
@@ -117,6 +123,7 @@ import app.marlboroadvance.mpvex.ui.player.controls.components.TextPlayerUpdate
 import app.marlboroadvance.mpvex.ui.player.controls.components.VolumeSlider
 import app.marlboroadvance.mpvex.ui.player.controls.components.playerButtonNeonGlow
 import app.marlboroadvance.mpvex.ui.player.controls.components.rememberPlayerButtonStyle
+import app.marlboroadvance.mpvex.ui.player.controls.components.resolveFloatingQuickDockTopMarginDp
 import app.marlboroadvance.mpvex.ui.player.controls.components.sheets.toFixed
 import app.marlboroadvance.mpvex.ui.theme.controlColor
 import app.marlboroadvance.mpvex.ui.theme.playerRippleConfiguration
@@ -182,6 +189,10 @@ fun PlayerControls(
   val currentChapter by MPVLib.propInt["chapter"].collectAsState()
   val requestedDecoder by viewModel.selectedDecoder.collectAsState()
   val decoder = requestedDecoder
+  val density = LocalDensity.current
+  var portraitTopBarBottomDp by remember { mutableStateOf<Float?>(null) }
+  var landscapeTopBarBottomDp by remember { mutableStateOf<Float?>(null) }
+  var portraitStatusPillBottomDp by remember { mutableStateOf<Float?>(null) }
   val isSpeedNonOne by remember(playbackSpeed) {
     derivedStateOf { abs((playbackSpeed ?: 1f) - 1f) > 0.001f }
   }
@@ -316,6 +327,7 @@ fun PlayerControls(
         val (volumeSlider, brightnessSlider) = createRefs()
         val unlockControlsButton = createRef()
         val (bottomRightControls, bottomLeftControls) = createRefs()
+        val floatingQuickDock = createRef()
         val playerPauseButton = createRef()
         val seekbar = createRef()
         val (playerUpdates) = createRefs()
@@ -665,6 +677,43 @@ fun PlayerControls(
               val centerButtonStyle = remember(buttonStyle) {
                 buttonStyle.copy(isCapsule = true, cornerDp = 32.dp)
               }
+              val playPauseButtonStyle =
+                remember(centerButtonStyle) {
+                  if (centerButtonStyle.glassGlowEnabled) {
+                    centerButtonStyle.copy(
+                      glassGlowStrength = 1.0f,
+                      border = androidx.compose.foundation.BorderStroke(1.dp, Color.White.copy(alpha = 0.36f)),
+                    )
+                  } else {
+                    centerButtonStyle
+                  }
+                }
+              val previousButtonStyle =
+                remember(centerButtonStyle, viewModel.hasPrevious()) {
+                  if (centerButtonStyle.glassGlowEnabled) {
+                    val hasPrev = viewModel.hasPrevious()
+                    centerButtonStyle.copy(
+                      cornerDp = 28.dp,
+                      glassGlowStrength = if (hasPrev) 0.46f else 0.16f,
+                      border = androidx.compose.foundation.BorderStroke(0.85.dp, Color.White.copy(alpha = if (hasPrev) 0.22f else 0.12f)),
+                    )
+                  } else {
+                    centerButtonStyle
+                  }
+                }
+              val nextButtonStyle =
+                remember(centerButtonStyle, viewModel.hasNext()) {
+                  if (centerButtonStyle.glassGlowEnabled) {
+                    val hasNext = viewModel.hasNext()
+                    centerButtonStyle.copy(
+                      cornerDp = 28.dp,
+                      glassGlowStrength = if (hasNext) 0.46f else 0.16f,
+                      border = androidx.compose.foundation.BorderStroke(0.85.dp, Color.White.copy(alpha = if (hasNext) 0.22f else 0.12f)),
+                    )
+                  } else {
+                    centerButtonStyle
+                  }
+                }
 
               if (playlistMode && viewModel.hasPlaylistSupport()) {
                 androidx.compose.foundation.layout.Row(
@@ -675,7 +724,7 @@ fun PlayerControls(
                     modifier =
                       Modifier
                         .size(56.dp)
-                        .playerButtonNeonGlow(centerButtonStyle)
+                        .playerButtonNeonGlow(previousButtonStyle)
                         .clip(CircleShape)
                         .clickable(
                           enabled = viewModel.hasPrevious(),
@@ -685,27 +734,27 @@ fun PlayerControls(
                           },
                         )
                         .then(
-                          if (centerButtonStyle.isMinimal) {
+                          if (previousButtonStyle.isMinimal) {
                             Modifier.background(brush = buttonShadow, shape = CircleShape)
                           } else {
                             Modifier
                           },
                         ),
                     shape = CircleShape,
-                    color = centerButtonStyle.containerColor,
-                    contentColor = centerButtonStyle.contentColor,
+                    color = previousButtonStyle.containerColor,
+                    contentColor = previousButtonStyle.contentColor,
                     tonalElevation = 0.dp,
                     shadowElevation = 0.dp,
-                    border = centerButtonStyle.border,
+                    border = previousButtonStyle.border,
                   ) {
                     Icon(
                       imageVector = Icons.Default.SkipPrevious,
                       contentDescription = "Previous",
                       tint =
                         if (viewModel.hasPrevious()) {
-                          centerButtonStyle.contentColor
+                          previousButtonStyle.contentColor
                         } else {
-                          centerButtonStyle.contentColor.copy(alpha = 0.38f)
+                          previousButtonStyle.contentColor.copy(alpha = 0.34f)
                         },
                       modifier = Modifier
                         .fillMaxSize()
@@ -717,25 +766,25 @@ fun PlayerControls(
                     modifier =
                       Modifier
                         .size(64.dp)
-                        .playerButtonNeonGlow(centerButtonStyle)
+                        .playerButtonNeonGlow(playPauseButtonStyle)
                         .clip(CircleShape)
                         .clickable(interaction, ripple(), onClick = {
                           resetControlsTimestamp = System.currentTimeMillis()
                           viewModel.pauseUnpause()
                         })
                         .then(
-                          if (centerButtonStyle.isMinimal) {
+                          if (playPauseButtonStyle.isMinimal) {
                             Modifier.background(brush = buttonShadow, shape = CircleShape)
                           } else {
                             Modifier
                           },
                         ),
                     shape = CircleShape,
-                    color = centerButtonStyle.containerColor,
-                    contentColor = centerButtonStyle.contentColor,
+                    color = playPauseButtonStyle.containerColor,
+                    contentColor = playPauseButtonStyle.contentColor,
                     tonalElevation = 0.dp,
                     shadowElevation = 0.dp,
-                    border = centerButtonStyle.border,
+                    border = playPauseButtonStyle.border,
                   ) {
                     Image(
                       painter = rememberAnimatedVectorPainter(icon, paused == false),
@@ -751,7 +800,7 @@ fun PlayerControls(
                     modifier =
                       Modifier
                         .size(56.dp)
-                        .playerButtonNeonGlow(centerButtonStyle)
+                        .playerButtonNeonGlow(nextButtonStyle)
                         .clip(CircleShape)
                         .clickable(
                           enabled = viewModel.hasNext(),
@@ -761,27 +810,27 @@ fun PlayerControls(
                           },
                         )
                         .then(
-                          if (centerButtonStyle.isMinimal) {
+                          if (nextButtonStyle.isMinimal) {
                             Modifier.background(brush = buttonShadow, shape = CircleShape)
                           } else {
                             Modifier
                           },
                         ),
                     shape = CircleShape,
-                    color = centerButtonStyle.containerColor,
-                    contentColor = centerButtonStyle.contentColor,
+                    color = nextButtonStyle.containerColor,
+                    contentColor = nextButtonStyle.contentColor,
                     tonalElevation = 0.dp,
                     shadowElevation = 0.dp,
-                    border = centerButtonStyle.border,
+                    border = nextButtonStyle.border,
                   ) {
                     Icon(
                       imageVector = Icons.Default.SkipNext,
                       contentDescription = "Next",
                       tint =
                         if (viewModel.hasNext()) {
-                          centerButtonStyle.contentColor
+                          nextButtonStyle.contentColor
                         } else {
-                          centerButtonStyle.contentColor.copy(alpha = 0.38f)
+                          nextButtonStyle.contentColor.copy(alpha = 0.34f)
                         },
                       modifier = Modifier
                         .fillMaxSize()
@@ -794,25 +843,25 @@ fun PlayerControls(
                   modifier =
                     Modifier
                       .size(64.dp)
-                      .playerButtonNeonGlow(centerButtonStyle)
+                      .playerButtonNeonGlow(playPauseButtonStyle)
                       .clip(CircleShape)
                       .clickable(interaction, ripple(), onClick = {
                         resetControlsTimestamp = System.currentTimeMillis()
                         viewModel.pauseUnpause()
                       })
                       .then(
-                        if (centerButtonStyle.isMinimal) {
+                        if (playPauseButtonStyle.isMinimal) {
                           Modifier.background(brush = buttonShadow, shape = CircleShape)
                         } else {
                           Modifier
                         },
                       ),
                   shape = CircleShape,
-                  color = centerButtonStyle.containerColor,
-                  contentColor = centerButtonStyle.contentColor,
+                  color = playPauseButtonStyle.containerColor,
+                  contentColor = playPauseButtonStyle.contentColor,
                   tonalElevation = 0.dp,
                   shadowElevation = 0.dp,
-                  border = centerButtonStyle.border,
+                  border = playPauseButtonStyle.border,
                 ) {
                   Image(
                     painter = rememberAnimatedVectorPainter(icon, paused == false),
@@ -946,6 +995,14 @@ fun PlayerControls(
                   Modifier
                 }
               )
+              .onGloballyPositioned { coords ->
+                if (isPortrait && coords.size.height > 0) {
+                  val bottomPx = coords.positionInParent().y + coords.size.height
+                  if (bottomPx > 0f) {
+                    portraitTopBarBottomDp = with(density) { bottomPx.toDp().value }
+                  }
+                }
+              }
               .constrainAs(topLeftControls) {
                 top.linkTo(parent.top, if (isPortrait) spacing.extraLarge else spacing.small)
                 start.linkTo(parent.start, spacing.large)
@@ -1013,6 +1070,14 @@ fun PlayerControls(
                   Modifier
                 }
               )
+              .onGloballyPositioned { coords ->
+                if (!isPortrait && coords.size.height > 0) {
+                  val bottomPx = coords.positionInParent().y + coords.size.height
+                  if (bottomPx > 0f) {
+                    landscapeTopBarBottomDp = with(density) { bottomPx.toDp().value }
+                  }
+                }
+              }
               .constrainAs(topRightControls) {
                 top.linkTo(parent.top, spacing.small)
                 end.linkTo(parent.end, spacing.large)
@@ -1176,7 +1241,108 @@ fun PlayerControls(
           )
         }
 
+        val statusBarTopDp =
+          if (showSystemStatusBar) {
+            WindowInsets.statusBars.asPaddingValues().calculateTopPadding().value
+          } else {
+            0f
+          }
+        val portraitFloatingDockTopDp =
+          resolveFloatingQuickDockTopMarginDp(
+            measuredPillBottomDp = portraitStatusPillBottomDp,
+            measuredAnchorBottomDp = portraitTopBarBottomDp,
+            statusBarTopDp = statusBarTopDp,
+            gapBelowPillDp = 8f,
+          )
+
+        AnimatedVisibility(
+          visible = controlsShown && !areControlsLocked && !areSlidersShown,
+          enter =
+            if (!reduceMotion) {
+              slideInHorizontally(playerControlsEnterAnimationSpec()) { it } +
+                fadeIn(playerControlsEnterAnimationSpec())
+            } else {
+              fadeIn(playerControlsEnterAnimationSpec())
+            },
+          exit =
+            if (!reduceMotion) {
+              slideOutHorizontally(playerControlsExitAnimationSpec()) { it } +
+                fadeOut(playerControlsExitAnimationSpec())
+            } else {
+              fadeOut(playerControlsExitAnimationSpec())
+            },
+          modifier =
+            Modifier
+              .then(
+                if (showSystemNavigationBar) {
+                  val navBarPadding = WindowInsets.navigationBars.asPaddingValues()
+                  Modifier.padding(
+                    end = navBarPadding.calculateRightPadding(LayoutDirection.Ltr),
+                  )
+                } else {
+                  Modifier
+                },
+              )
+              .constrainAs(floatingQuickDock) {
+                end.linkTo(parent.end, spacing.large)
+                if (isPortrait) {
+                  top.linkTo(parent.top, portraitFloatingDockTopDp)
+                } else {
+                  top.linkTo(parent.top, spacing.small)
+                  bottom.linkTo(parent.bottom, spacing.small)
+                }
+              },
+        ) {
+          Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(spacing.small),
+            modifier = Modifier.testTag("floating_quick_action_dock"),
+          ) {
+            ControlsButton(
+              icon = PlayerButtonIcons.videoFilters(buttonStyle.iconStyle),
+              onClick = { onOpenPanel(Panels.VideoFilters) },
+              title = stringResource(R.string.player_button_video_filters),
+              color = buttonStyle.accentColor,
+              modifier =
+                Modifier
+                  .size(48.dp)
+                  .testTag("floating_video_filters_button"),
+            )
+            ControlsButton(
+              icon = PlayerButtonIcons.themeCustomizer(buttonStyle.iconStyle),
+              onClick = { onOpenSheet(Sheets.CustomizeControls) },
+              title = stringResource(R.string.player_button_theme_customizer),
+              modifier =
+                Modifier
+                  .size(48.dp)
+                  .testTag("floating_theme_customizer_button"),
+            )
+          }
+        }
       }
+
+      val isOverlayPositionPreview by viewModel.isOverlayPositionPreview.collectAsState()
+      val overlayDurationInt by MPVLib.propInt["duration"].collectAsState()
+      val overlayPrecisePos by viewModel.precisePosition.collectAsState()
+      val overlayPreciseDur by viewModel.preciseDuration.collectAsState()
+      val overlayInvertDuration by playerPreferences.invertDuration.collectAsState()
+      val effectiveOverlayDuration =
+        if (overlayPreciseDur > 0f) overlayPreciseDur else overlayDurationInt?.toFloat() ?: 0f
+
+      PlayerStatusOverlay(
+        positionSeconds = overlayPrecisePos,
+        durationSeconds = effectiveOverlayDuration,
+        invertDuration = overlayInvertDuration,
+        controlsShown = controlsShown,
+        areControlsLocked = areControlsLocked,
+        isPreviewing = isOverlayPositionPreview,
+        isPortrait = isPortrait,
+        showSystemStatusBar = showSystemStatusBar,
+        showSystemNavigationBar = showSystemNavigationBar,
+        appearancePreferences = appearancePreferences,
+        fixedControlsAnchorBottomDp = if (isPortrait) portraitTopBarBottomDp else landscapeTopBarBottomDp,
+        onFixedControlsPillBottomDpChanged = { portraitStatusPillBottomDp = it },
+      )
     }
 
     val subtitles by viewModel.subtitleTracks.collectAsState(persistentListOf())

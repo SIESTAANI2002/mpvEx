@@ -33,6 +33,7 @@ fun SliderItem(
   max: Int,
   modifier: Modifier = Modifier,
   min: Int = 0,
+  onDragStateChange: (Boolean) -> Unit = {},
   icon: @Composable () -> Unit = {},
 ) {
   val haptic = LocalHapticFeedback.current
@@ -60,11 +61,15 @@ fun SliderItem(
     Slider(
       value = value.toFloat(),
       onValueChange = {
+        onDragStateChange(true)
         val newValue = it.toInt()
         if (newValue != value) {
           onChange(newValue)
           haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
         }
+      },
+      onValueChangeFinished = {
+        onDragStateChange(false)
       },
       modifier = Modifier.weight(1.5f),
       valueRange = min.toFloat()..max.toFloat(),
@@ -83,6 +88,7 @@ fun SliderItem(
   modifier: Modifier = Modifier,
   steps: Int = 0,
   min: Float = 0f,
+  onDragStateChange: (Boolean) -> Unit = {},
   icon: @Composable () -> Unit = {},
 ) {
   val haptic = LocalHapticFeedback.current
@@ -110,11 +116,15 @@ fun SliderItem(
     Slider(
       value = value,
       onValueChange = {
+        onDragStateChange(true)
         val newValue = it
         if (newValue != value) {
           onChange(newValue)
           haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
         }
+      },
+      onValueChangeFinished = {
+        onDragStateChange(false)
       },
       modifier = Modifier.weight(1.5f),
       valueRange = min..max,

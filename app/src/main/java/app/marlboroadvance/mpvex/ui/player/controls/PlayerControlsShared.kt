@@ -1,8 +1,12 @@
 package app.marlboroadvance.mpvex.ui.player.controls
 
+import android.content.res.Configuration.ORIENTATION_LANDSCAPE
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.SizeTransform
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandHorizontally
 import androidx.compose.animation.fadeIn
@@ -36,6 +40,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
@@ -47,6 +52,7 @@ import app.marlboroadvance.mpvex.preferences.PlayerButton
 import app.marlboroadvance.mpvex.preferences.PlayerButtonIcons
 import app.marlboroadvance.mpvex.ui.player.Panels
 import app.marlboroadvance.mpvex.ui.player.PlayerActivity
+import app.marlboroadvance.mpvex.ui.player.PlayerRotationMode
 import app.marlboroadvance.mpvex.ui.player.PlayerViewModel
 import app.marlboroadvance.mpvex.ui.player.RepeatMode
 import app.marlboroadvance.mpvex.ui.player.Sheets
@@ -277,9 +283,24 @@ fun RenderPlayerButton(
     }
 
     PlayerButton.SCREEN_ROTATION -> {
+      val rotationMode by viewModel.rotationMode.collectAsState()
+      val isLandscape = LocalConfiguration.current.orientation == ORIENTATION_LANDSCAPE
+      val targetRotation =
+        when (rotationMode) {
+          PlayerRotationMode.Auto -> if (isLandscape) 90f else 0f
+          PlayerRotationMode.Portrait -> 0f
+          PlayerRotationMode.Landscape -> -90f
+        }
+      val animatedRotation by animateFloatAsState(
+        targetValue = targetRotation,
+        animationSpec = spring(stiffness = Spring.StiffnessMediumLow, dampingRatio = Spring.DampingRatioNoBouncy),
+        label = "screen_rotation_icon_spin",
+      )
       ControlsButton(
-        icon = PlayerButtonIcons.screenRotation(iconStyle),
+        icon = PlayerButtonIcons.screenRotation(iconStyle, rotationMode),
         onClick = viewModel::cycleScreenRotations,
+        color = if (rotationMode != PlayerRotationMode.Auto) buttonStyle.accentColor else null,
+        iconModifier = Modifier.rotate(animatedRotation),
         modifier = Modifier.size(buttonSize),
       )
     }
@@ -742,9 +763,28 @@ fun RenderPlayerButton(
     }
 
     PlayerButton.BACKGROUND_PLAYBACK -> {
+      val backgroundArmed by viewModel.isBackgroundPlaybackArmed.collectAsState()
       ControlsButton(
         icon = PlayerButtonIcons.backgroundPlayback(iconStyle),
-        onClick = { activity.triggerBackgroundPlayback() },
+        onClick = viewModel::toggleBackgroundPlaybackArmed,
+        color = if (backgroundArmed) buttonStyle.accentColor else null,
+        modifier = Modifier.size(buttonSize),
+      )
+    }
+
+    PlayerButton.VIDEO_FILTERS -> {
+      ControlsButton(
+        icon = PlayerButtonIcons.videoFilters(iconStyle),
+        onClick = { onOpenPanel(Panels.VideoFilters) },
+        color = buttonStyle.accentColor,
+        modifier = Modifier.size(buttonSize),
+      )
+    }
+
+    PlayerButton.THEME_CUSTOMIZER -> {
+      ControlsButton(
+        icon = PlayerButtonIcons.themeCustomizer(iconStyle),
+        onClick = { onOpenSheet(Sheets.CustomizeControls) },
         modifier = Modifier.size(buttonSize),
       )
     }

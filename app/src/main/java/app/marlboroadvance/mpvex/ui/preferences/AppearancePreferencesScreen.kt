@@ -1,22 +1,43 @@
 package app.marlboroadvance.mpvex.ui.preferences
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.outlined.Palette
+import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -27,6 +48,9 @@ import app.marlboroadvance.mpvex.preferences.GesturePreferences
 import app.marlboroadvance.mpvex.preferences.MultiChoiceSegmentedButton
 import app.marlboroadvance.mpvex.preferences.preference.collectAsState
 import app.marlboroadvance.mpvex.presentation.Screen
+import app.marlboroadvance.mpvex.ui.player.PlayerButtonCustomMode
+import app.marlboroadvance.mpvex.ui.player.controls.components.PlayerButtonStyleEditorContent
+import app.marlboroadvance.mpvex.ui.player.controls.components.PlayerButtonStylePreviewCard
 import app.marlboroadvance.mpvex.ui.preferences.components.ThemePicker
 import app.marlboroadvance.mpvex.ui.theme.DarkMode
 import app.marlboroadvance.mpvex.ui.utils.LocalBackStack
@@ -38,8 +62,6 @@ import me.zhanghai.compose.preference.SliderPreference
 import me.zhanghai.compose.preference.SwitchPreference
 import org.koin.compose.koinInject
 import kotlin.math.roundToInt
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.setValue
 
 @Serializable
 object AppearancePreferencesScreen : Screen {
@@ -54,6 +76,7 @@ object AppearancePreferencesScreen : Screen {
 
         val darkMode by preferences.darkMode.collectAsState()
         val appTheme by preferences.appTheme.collectAsState()
+        var showPlayerThemeSheet by remember { mutableStateOf(false) }
 
         // Determine if we're in dark mode for theme preview
         val isDarkMode = when (darkMode) {
@@ -137,6 +160,100 @@ object AppearancePreferencesScreen : Screen {
                                 },
                                 enabled = darkMode != DarkMode.Light
                             )
+                        }
+                    }
+
+                    item {
+                        PreferenceSectionHeader(title = stringResource(id = R.string.pref_appearance_category_player_theme))
+                    }
+
+                    item {
+                        val customMode by preferences.playerButtonCustomMode.collectAsState()
+                        val defaultButtonStyle by preferences.defaultPlayerButtonStyle.collectAsState()
+                        val styleMode by preferences.playerButtonStyleMode.collectAsState()
+                        val seekbarStyle by preferences.seekbarStyle.collectAsState()
+                        val sliderStyle by preferences.verticalSliderStyle.collectAsState()
+                        val themeName = stringResource(appTheme.titleRes)
+                        val dayNightName = stringResource(
+                            if (isDarkMode) R.string.player_button_mode_night else R.string.player_button_mode_day,
+                        )
+                        val seekbarName = stringResource(seekbarStyle.titleRes)
+                        val sliderName = stringResource(sliderStyle.titleRes)
+                        val styleName = stringResource(styleMode.titleRes)
+
+                        PreferenceCard {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable { showPlayerThemeSheet = true }
+                                    .padding(16.dp)
+                                    .testTag("appearance_player_theme_card"),
+                                verticalArrangement = Arrangement.spacedBy(12.dp),
+                            ) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Outlined.Palette,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.primary,
+                                    )
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(
+                                            text = stringResource(R.string.pref_appearance_player_theme_title),
+                                            style = MaterialTheme.typography.titleMedium,
+                                            fontWeight = FontWeight.SemiBold,
+                                        )
+                                        Text(
+                                            text =
+                                                if (customMode == PlayerButtonCustomMode.Default) {
+                                                    if (defaultButtonStyle == app.marlboroadvance.mpvex.ui.player.DefaultPlayerButtonStyle.GlassGlow) {
+                                                        stringResource(
+                                                            R.string.pref_appearance_player_theme_summary_custom,
+                                                            stringResource(R.string.player_button_default_style_glass_glow),
+                                                            seekbarName,
+                                                            sliderName,
+                                                        )
+                                                    } else {
+                                                        stringResource(
+                                                            R.string.pref_appearance_player_theme_summary_default,
+                                                            themeName,
+                                                            dayNightName,
+                                                            seekbarName,
+                                                        )
+                                                    }
+                                                } else {
+                                                    stringResource(
+                                                        R.string.pref_appearance_player_theme_summary_custom,
+                                                        styleName,
+                                                        seekbarName,
+                                                        sliderName,
+                                                    )
+                                                },
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        )
+                                    }
+                                }
+
+                                PlayerButtonStylePreviewCard(appearancePreferences = preferences)
+
+                                FilledTonalButton(
+                                    onClick = { showPlayerThemeSheet = true },
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .testTag("open_player_theme_customizer"),
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Outlined.Tune,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(18.dp),
+                                    )
+                                    Spacer(modifier = Modifier.width(8.dp))
+                                    Text(text = stringResource(R.string.pref_appearance_player_theme_open))
+                                }
+                            }
                         }
                     }
 
@@ -283,6 +400,54 @@ object AppearancePreferencesScreen : Screen {
                         }
                     }
 
+                }
+            }
+
+            if (showPlayerThemeSheet) {
+                val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+                ModalBottomSheet(
+                    onDismissRequest = { showPlayerThemeSheet = false },
+                    sheetState = sheetState,
+                ) {
+                    Column(
+                        modifier =
+                            Modifier
+                                .fillMaxWidth()
+                                .navigationBarsPadding()
+                                .padding(horizontal = 16.dp)
+                                .padding(bottom = 16.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                text = stringResource(R.string.pref_appearance_player_theme_title),
+                                style = MaterialTheme.typography.titleLarge,
+                                fontWeight = FontWeight.SemiBold,
+                            )
+                            IconButton(onClick = { showPlayerThemeSheet = false }) {
+                                Icon(
+                                    imageVector = Icons.Default.Close,
+                                    contentDescription = stringResource(R.string.close),
+                                )
+                            }
+                        }
+
+                        Column(
+                            modifier =
+                                Modifier
+                                    .fillMaxWidth()
+                                    .verticalScroll(rememberScrollState()),
+                        ) {
+                            PlayerButtonStyleEditorContent(
+                                appearancePreferences = preferences,
+                                showLivePreview = true,
+                            )
+                        }
+                    }
                 }
             }
         }

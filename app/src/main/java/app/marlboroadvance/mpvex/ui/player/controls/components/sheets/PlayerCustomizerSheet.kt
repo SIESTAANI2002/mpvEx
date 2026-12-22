@@ -1,6 +1,7 @@
 package app.marlboroadvance.mpvex.ui.player.controls.components.sheets
 
 import android.content.res.Configuration.ORIENTATION_LANDSCAPE
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -24,6 +25,7 @@ import androidx.compose.material3.PrimaryTabRow
 import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -49,13 +51,26 @@ import org.koin.compose.koinInject
 fun PlayerCustomizerSheet(
   onDismissRequest: () -> Unit,
   modifier: Modifier = Modifier,
+  onOverlaySliderPreviewChange: (Boolean) -> Unit = {},
 ) {
   val appearancePreferences = koinInject<AppearancePreferences>()
   val configuration = LocalConfiguration.current
   val isLandscape = configuration.orientation == ORIENTATION_LANDSCAPE
-  val sheetMaxHeight = (configuration.screenHeightDp * if (isLandscape) 0.62f else 0.54f).dp
+  val sheetMaxHeight = (configuration.screenHeightDp * if (isLandscape) 0.92f else 0.58f).dp
+  val sheetMaxWidth =
+    if (isLandscape) {
+      (configuration.screenWidthDp * 0.90f).coerceAtMost(680f).dp
+    } else {
+      440.dp
+    }
 
   var selectedTab by remember { mutableIntStateOf(0) }
+  var isSliderDragging by remember { mutableStateOf(false) }
+  DisposableEffect(Unit) {
+    onDispose {
+      onOverlaySliderPreviewChange(false)
+    }
+  }
   var selectedRegion by remember(isLandscape) {
     mutableStateOf(
       if (isLandscape) ControlRegion.TOP_RIGHT else ControlRegion.PORTRAIT_BOTTOM,
@@ -65,17 +80,21 @@ fun PlayerCustomizerSheet(
   PlayerSheet(
     onDismissRequest = onDismissRequest,
     modifier = modifier,
-    customMaxWidth = if (isLandscape) 560.dp else 440.dp,
+    customMaxWidth = sheetMaxWidth,
     customMaxHeight = sheetMaxHeight,
     backdropAlpha = 0.06f,
+    surfaceAlpha = if (isSliderDragging) 0.30f else 1f,
   ) {
     Column(
       modifier =
         Modifier
           .fillMaxWidth()
           .heightIn(max = sheetMaxHeight)
-          .padding(horizontal = MaterialTheme.spacing.medium, vertical = MaterialTheme.spacing.small),
-      verticalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.extraSmall),
+          .padding(
+            horizontal = MaterialTheme.spacing.medium,
+            vertical = if (isLandscape) 4.dp else MaterialTheme.spacing.small,
+          ),
+      verticalArrangement = Arrangement.spacedBy(if (isLandscape) 2.dp else MaterialTheme.spacing.extraSmall),
     ) {
       Row(
         modifier = Modifier.fillMaxWidth(),
@@ -84,7 +103,7 @@ fun PlayerCustomizerSheet(
       ) {
         Text(
           text = stringResource(R.string.player_customizer_title),
-          style = MaterialTheme.typography.titleLarge,
+          style = if (isLandscape) MaterialTheme.typography.titleMedium else MaterialTheme.typography.titleLarge,
         )
         Row(verticalAlignment = Alignment.CenterVertically) {
           IconButton(
@@ -137,11 +156,19 @@ fun PlayerCustomizerSheet(
               .fillMaxWidth()
               .weight(1f, fill = false)
               .verticalScroll(rememberScrollState())
-              .padding(top = MaterialTheme.spacing.small, bottom = MaterialTheme.spacing.small),
+              .padding(
+                top = if (isLandscape) 4.dp else MaterialTheme.spacing.small,
+                bottom = MaterialTheme.spacing.small,
+              ),
         ) {
           PlayerButtonStyleEditorContent(
             appearancePreferences = appearancePreferences,
             showLivePreview = false,
+            onSliderDragChange = { dragging -> isSliderDragging = dragging },
+            onOverlaySliderDragChange = { dragging ->
+              isSliderDragging = dragging
+              onOverlaySliderPreviewChange(dragging)
+            },
           )
         }
       } else {
@@ -150,16 +177,9 @@ fun PlayerCustomizerSheet(
             Modifier
               .fillMaxWidth()
               .weight(1f, fill = false),
-          verticalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.extraSmall),
+          verticalArrangement = Arrangement.spacedBy(if (isLandscape) 2.dp else MaterialTheme.spacing.extraSmall),
         ) {
-          FlowRow(
-            modifier =
-              Modifier
-                .fillMaxWidth()
-                .padding(top = MaterialTheme.spacing.extraSmall),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalArrangement = Arrangement.spacedBy(4.dp),
-          ) {
+          val regionChips: @Composable () -> Unit = {
             ControlRegionChip(
               region = ControlRegion.TOP_RIGHT,
               label = stringResource(R.string.pref_layout_top_right_short),
@@ -184,6 +204,31 @@ fun PlayerCustomizerSheet(
               selected = selectedRegion == ControlRegion.PORTRAIT_BOTTOM,
               onSelect = { selectedRegion = ControlRegion.PORTRAIT_BOTTOM },
             )
+          }
+
+          if (isLandscape) {
+            Row(
+              modifier =
+                Modifier
+                  .fillMaxWidth()
+                  .horizontalScroll(rememberScrollState())
+                  .padding(top = 2.dp),
+              horizontalArrangement = Arrangement.spacedBy(8.dp),
+              verticalAlignment = Alignment.CenterVertically,
+            ) {
+              regionChips()
+            }
+          } else {
+            FlowRow(
+              modifier =
+                Modifier
+                  .fillMaxWidth()
+                  .padding(top = MaterialTheme.spacing.extraSmall),
+              horizontalArrangement = Arrangement.spacedBy(8.dp),
+              verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+              regionChips()
+            }
           }
 
           Box(

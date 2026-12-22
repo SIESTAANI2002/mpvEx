@@ -23,6 +23,7 @@ fun DecodersSheet(
   val decoderPreferences = koinInject<DecoderPreferences>()
   val decoderPriority by decoderPreferences.decoderPriority.collectAsState()
   val useVulkan by decoderPreferences.useVulkan.collectAsState()
+  val autoFallbackToSw by decoderPreferences.autoFallbackToSw.collectAsState()
   val context = LocalContext.current
   val vulkanActive = remember(useVulkan) { useVulkan && VulkanCapabilities.isDeviceSupported(context) }
 
@@ -30,20 +31,29 @@ fun DecodersSheet(
     Decoder.entries.toImmutableList(),
     track = { decoder ->
       val title =
-        if (decoder == Decoder.Auto) {
-          val ordered =
-            normalizedDecoderPriority(decoderPriority).let { list ->
-              if (vulkanActive && list.firstOrNull() == Decoder.HWPlus) {
-                list.filter { it != Decoder.HWPlus } + Decoder.HWPlus
-              } else {
-                list
+        when (decoder) {
+          Decoder.Auto -> {
+            val ordered =
+              normalizedDecoderPriority(decoderPriority).let { list ->
+                if (vulkanActive && list.firstOrNull() == Decoder.HWPlus) {
+                  list.filter { it != Decoder.HWPlus } + Decoder.HWPlus
+                } else {
+                  list
+                }
               }
-            }
-          val prioritySummary =
-            ordered.joinToString(" → ") { context.getString(it.titleRes) }
-          stringResource(R.string.player_sheets_decoder_formatted, stringResource(decoder.titleRes), prioritySummary)
-        } else {
-          stringResource(R.string.player_sheets_decoder_formatted, stringResource(decoder.titleRes), decoder.value)
+            val prioritySummary = ordered.joinToString(" → ") { context.getString(it.titleRes) }
+            stringResource(R.string.player_sheets_decoder_formatted, stringResource(decoder.titleRes), prioritySummary)
+          }
+          Decoder.HWPlus -> {
+            val detail = if (autoFallbackToSw) "zero-copy → HW → SW" else "zero-copy"
+            stringResource(R.string.player_sheets_decoder_formatted, stringResource(decoder.titleRes), detail)
+          }
+          Decoder.HW -> {
+            val detail = if (autoFallbackToSw) "mediacodec-copy → SW" else "mediacodec-copy"
+            stringResource(R.string.player_sheets_decoder_formatted, stringResource(decoder.titleRes), detail)
+          }
+          Decoder.SW ->
+            stringResource(R.string.player_sheets_decoder_formatted, stringResource(decoder.titleRes), "CPU multi-core")
         }
       AudioTrackRow(
         title = title,

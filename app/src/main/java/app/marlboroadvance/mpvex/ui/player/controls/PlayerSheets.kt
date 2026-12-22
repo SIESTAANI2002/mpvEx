@@ -247,6 +247,7 @@ fun PlayerSheets(
     Sheets.CustomizeControls -> {
       PlayerCustomizerSheet(
         onDismissRequest = onDismissRequest,
+        onOverlaySliderPreviewChange = viewModel::setOverlayPositionPreview,
       )
     }
 

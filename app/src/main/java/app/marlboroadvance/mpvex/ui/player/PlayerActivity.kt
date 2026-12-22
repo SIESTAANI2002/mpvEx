@@ -23,6 +23,7 @@ import android.util.Log
 import android.view.KeyEvent
 import android.view.View
 import android.view.WindowManager
+import android.widget.Toast
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
@@ -35,6 +36,7 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.documentfile.provider.DocumentFile
 import androidx.lifecycle.lifecycleScope
+import app.marlboroadvance.mpvex.R
 import app.marlboroadvance.mpvex.database.entities.PlaybackStateEntity
 import app.marlboroadvance.mpvex.databinding.PlayerLayoutBinding
 import app.marlboroadvance.mpvex.domain.playbackstate.repository.PlaybackStateRepository
@@ -257,16 +259,38 @@ class PlayerActivity :
   private var isReady = false // Single flag: true when video loaded and ready
   private var isUserFinishing = false
   private var isManualBackgroundPlayback = false // Track manual background playback trigger
+  private var hasEnteredBackgroundSession = false
   private var noisyReceiverRegistered = false
   private var mpvInitialized = false // Track MPV initialization state
   private var savePlaybackStateJob: kotlinx.coroutines.Job? = null // Track ongoing save job
   private var wasPlayingBeforePause = false // Track if video was playing before pause
   private var isDecoderRestarting = false
+  private val decoderRestartCompleted = java.util.concurrent.atomic.AtomicBoolean(false)
   private var pendingRestartDecoderOverride: Decoder? = null
   private var pendingRestartResumePlaying: Boolean? = null
   private var pendingRestartPlaylistIndex: Int? = null
   private var pendingRestartMediaUri: String? = null
   private var decoderRestartTimeoutJob: kotlinx.coroutines.Job? = null
+  private var pendingSurfaceLoadUri: String? = null
+  private var surfaceLoadTimeoutJob: kotlinx.coroutines.Job? = null
+  private var vulkanWatchdogJob: kotlinx.coroutines.Job? = null
+  private val vulkanFallbackTriggered = java.util.concurrent.atomic.AtomicBoolean(false)
+  private var forceOpenGlOverride = false
+  private var pendingRestartForceOpenGl = false
+  private val vulkanLogObserver =
+    object : MPVLib.LogObserver {
+      override fun logMessage(
+        prefix: String,
+        level: Int,
+        text: String,
+      ) {
+        if (forceOpenGlOverride || vulkanFallbackTriggered.get() || !player.isVulkanBackendActive) return
+        if (isFatalVulkanLogError(prefix = prefix, level = level, text = text)) {
+          Log.w(TAG, "Vulkan failure detected [$prefix/$level]: ${text.trim()}")
+          runOnUiThread { triggerVulkanFallbackToOpenGl() }
+        }
+      }
+    }
 
   // ==================== Background Playback ====================
 
@@ -382,6 +406,10 @@ class PlayerActivity :
     val restoredDecoderValue =
       savedInstanceState?.getString(EXTRA_DECODER_OVERRIDE)
         ?: intent.getStringExtra(EXTRA_DECODER_OVERRIDE)
+    forceOpenGlOverride =
+      savedInstanceState?.getBoolean(EXTRA_FORCE_OPENGL, false)
+        ?: intent.getBooleanExtra(EXTRA_FORCE_OPENGL, false)
+    player.forceOpenGlOverride = forceOpenGlOverride
     player.decoderOverride =
       restoredDecoderValue?.let { value ->
         Decoder.entries.firstOrNull { it.value == value }
@@ -476,6 +504,9 @@ class PlayerActivity :
     // Set HTTP headers (including referer) BEFORE playing the file
     setHttpHeadersFromExtras(intent.extras)
 
+    player.onSurfaceReadyForPlayback = { _, _ ->
+      flushPendingSurfaceLoad()
+    }
     getPlayableUri(intent)?.let(::loadFileWithSavedPosition)
 
     // Only set orientation immediately if NOT in Video mode
@@ -539,9 +570,19 @@ class PlayerActivity :
       return
     }
 
+    if (viewModel.isBackgroundPlaybackArmed.value && isReady) {
+      returnToAppInBackground()
+      return
+    }
+
     // Check if auto PIP is enabled - enter PIP mode instead of finishing
     if (playerPreferences.autoPiPOnNavigation.get() && isReady) {
       pipHelper.enterPipMode()
+      return
+    }
+
+    if (audioPreferences.automaticBackgroundPlayback.get() && isReady) {
+      returnToAppInBackground()
       return
     }
 
@@ -555,10 +596,7 @@ class PlayerActivity :
       MpvexTheme {
         PlayerControls(
           viewModel = viewModel,
-          onBackPress = {
-            isUserFinishing = true
-            finish()
-          },
+          onBackPress = { handleBackPress() },
           modifier = Modifier,
         )
       }
@@ -625,15 +663,32 @@ class PlayerActivity :
 
   override fun onUserLeaveHint() {
     super.onUserLeaveHint()
+    if (!isReady || isFinishing) return
+    if (viewModel.isBackgroundPlaybackArmed.value) {
+      isManualBackgroundPlayback = true
+      hasEnteredBackgroundSession = true
+      startBackgroundPlayback()
+      return
+    }
     // Enter PIP mode when user presses home button if auto PIP is enabled
-    if (playerPreferences.autoPiPOnNavigation.get() && isReady && !isFinishing) {
+    if (playerPreferences.autoPiPOnNavigation.get()) {
       pipHelper.enterPipMode()
+    } else if (audioPreferences.automaticBackgroundPlayback.get()) {
+      isManualBackgroundPlayback = true
+      hasEnteredBackgroundSession = true
+      startBackgroundPlayback()
     }
   }
 
   @RequiresApi(Build.VERSION_CODES.P)
   override fun onDestroy() {
     Log.d(TAG, "PlayerActivity onDestroy")
+    surfaceLoadTimeoutJob?.cancel()
+    surfaceLoadTimeoutJob = null
+    vulkanWatchdogJob?.cancel()
+    vulkanWatchdogJob = null
+    pendingSurfaceLoadUri = null
+    player.onSurfaceReadyForPlayback = null
 
     runCatching {
       // OPTIMIZATION: Prevent any further UI updates or callbacks
@@ -680,13 +735,14 @@ class PlayerActivity :
 
     player.isExiting = true
 
-    // Stop media notification service when activity is destroyed
+    // Don't cleanup MPV or stop background service if we're preserving background playback
+    if (!isFinishing || (isManualBackgroundPlayback && !isUserFinishing)) return
+
+    // Stop media notification service when activity is finishing
     endBackgroundPlayback()
 
-    // Don't cleanup MPV if we're doing manual background playback
-    if (!isFinishing || isManualBackgroundPlayback) return
-
     runCatching {
+      MPVLib.removeLogObserver(vulkanLogObserver)
       MPVLib.removeObserver(playerObserver)
 
       if (isReady) {
@@ -735,35 +791,70 @@ class PlayerActivity :
       pendingRestartMediaUri?.let {
         outState.putString(EXTRA_RESTART_MEDIA_URI, it)
       }
+      if (pendingRestartForceOpenGl) {
+        outState.putBoolean(EXTRA_FORCE_OPENGL, true)
+      }
     }
   }
 
   override fun switchDecoder(decoder: Decoder) {
     if (!mpvInitialized || isDecoderRestarting) return
     val priority = decoderPreferences.decoderPriority.get()
-    val vulkanActive =
-      VulkanCapabilities.isDeviceSupported(this) && decoderPreferences.useVulkan.get()
+    val vulkanSupported = VulkanCapabilities.isDeviceSupported(this)
+    val vulkanEnabled = !forceOpenGlOverride && decoderPreferences.useVulkan.get()
+    val vulkanActive = vulkanSupported && vulkanEnabled
+    val autoFallback = decoderPreferences.autoFallbackToSw.get()
+    val gpuNextEnabled = decoderPreferences.gpuNext.get()
+    val currentBackend =
+      selectRendererBackend(
+        gpuNextEnabled = gpuNextEnabled,
+        vulkanEnabled = vulkanEnabled,
+        vulkanSupported = vulkanSupported,
+        hardwarePlusMode = player.activeDecoder == Decoder.HWPlus,
+        forceOpenGl = forceOpenGlOverride,
+      )
     val targetEffectiveDecoder =
       resolveEffectiveDecoder(decoder, priority, vulkanActive = vulkanActive)
+    val targetBackend =
+      selectRendererBackend(
+        gpuNextEnabled = gpuNextEnabled,
+        vulkanEnabled = vulkanEnabled,
+        vulkanSupported = vulkanSupported,
+        hardwarePlusMode = targetEffectiveDecoder == Decoder.HWPlus,
+        forceOpenGl = forceOpenGlOverride,
+      )
     if (decoder == player.requestedDecoder && targetEffectiveDecoder == player.activeDecoder) return
 
-    // Switching among standard modes (Auto/HW/SW when none crosses HW+) can update
-    // mpv's hwdec property live without tearing down the renderer or activity.
-    val requiresRestart = (player.activeDecoder == Decoder.HWPlus) != (targetEffectiveDecoder == Decoder.HWPlus)
+    // Switch hwdec live inside mpv whenever both modes share the same renderer backend
+    // (e.g. Auto / HW / HW+ / SW on OpenGL). This avoids tearing down the Activity/native engine.
+    val requiresRestart = requiresRendererRestart(currentBackend, targetBackend)
     if (!requiresRestart) {
       runCatching {
         player.decoderOverride = decoder
         player.updateDecoderState(requested = decoder, active = targetEffectiveDecoder)
-        if (targetEffectiveDecoder != Decoder.HWPlus) {
-          val hwdecValue =
-            initialHwdecValue(
-              selectedDecoder = decoder,
-              decoderPriority = priority,
-              vulkanActive = vulkanActive,
-            )
-          MPVLib.setPropertyString("hwdec", hwdecValue)
+        val hwdecValue =
+          initialHwdecValue(
+            selectedDecoder = decoder,
+            decoderPriority = priority,
+            vulkanActive = vulkanActive && targetEffectiveDecoder != Decoder.HWPlus,
+            autoFallbackToSw = autoFallback,
+          )
+        MPVLib.setPropertyString("hwdec", hwdecValue)
+        MPVLib.setPropertyString("framedrop", smoothFramedropMode(targetEffectiveDecoder))
+        MPVLib.setPropertyString(
+          "vd-lavc-threads",
+          optimalSwDecoderThreads(Runtime.getRuntime().availableProcessors()).toString(),
+        )
+        MPVLib.setPropertyString("vd-lavc-skiploopfilter", swSkipLoopFilterMode(targetEffectiveDecoder))
+        if (targetEffectiveDecoder == Decoder.HWPlus) {
+          player.applyHardwarePlusHdrForSource(player.currentVideoHdrType())
+        } else {
+          player.applySdrHdrBoost(decoderPreferences.boostSdrToHdr.get(), player.currentVideoHdrType())
         }
         viewModel.onDecoderChanged(requested = decoder, effective = targetEffectiveDecoder)
+        if (player.isVulkanBackendActive && !forceOpenGlOverride) {
+          scheduleVulkanRenderWatchdog()
+        }
       }.onFailure { error ->
         Log.e(TAG, "Failed live decoder switch to $decoder", error)
       }
@@ -772,17 +863,22 @@ class PlayerActivity :
 
     lifecycleScope.launch {
       val wasPlaying = MPVLib.getPropertyBoolean("pause") != true
-      MPVLib.setPropertyBoolean("pause", true)
+      runCatching { MPVLib.setPropertyBoolean("pause", true) }
       if (fileName.isNotBlank()) {
         saveVideoPlaybackState(fileName)
         savePlaybackStateJob?.join()
       }
 
+      val resolvedRestartPath =
+        parsePathFromIntent(intent)
+          ?.takeIf { it.startsWith("/") && File(it).exists() }
+          ?.let { Uri.fromFile(File(it)).toString() }
+          ?: playlist.getOrNull(playlistIndex)?.toString()
+          ?: intent.dataString
       pendingRestartDecoderOverride = decoder
       pendingRestartResumePlaying = wasPlaying
       pendingRestartPlaylistIndex = playlistIndex
-      pendingRestartMediaUri =
-        playlist.getOrNull(playlistIndex)?.toString() ?: intent.dataString
+      pendingRestartMediaUri = resolvedRestartPath
 
       beginDecoderRestart()
     }
@@ -791,13 +887,16 @@ class PlayerActivity :
   private fun beginDecoderRestart() {
     if (!mpvInitialized || isDecoderRestarting) return
     isDecoderRestarting = true
+    decoderRestartCompleted.set(false)
+    surfaceLoadTimeoutJob?.cancel()
+    surfaceLoadTimeoutJob = null
+    vulkanWatchdogJob?.cancel()
+    vulkanWatchdogJob = null
+    pendingSurfaceLoadUri = null
     isReady = false
     player.isExiting = true
     viewModel.setMpvActive(false)
     runCatching {
-      // The renderer must release the Android surface before the native core is
-      // destroyed. Keep playerObserver registered so MPV_EVENT_SHUTDOWN can be
-      // used as the actual completion barrier instead of a guessed delay.
       player.detachSurfaceForDecoderRestart()
       MPVLib.command("quit")
     }.onFailure { error ->
@@ -826,24 +925,33 @@ class PlayerActivity :
 
   private fun completeDecoderRestart() {
     if (!isDecoderRestarting || isFinishing || isDestroyed) return
+    if (!decoderRestartCompleted.compareAndSet(false, true)) return
     decoderRestartTimeoutJob?.cancel()
     decoderRestartTimeoutJob = null
-    runCatching {
-      MPVLib.removeObserver(playerObserver)
-      player.destroy()
-      mpvInitialized = false
-      // Use Activity.recreate() instead of startActivity(singleTask) + finish(),
-      // which otherwise routes the restart intent via onNewIntent() back into the dying instance.
-      recreate()
-    }.onFailure { error ->
-      Log.e(TAG, "Failed to complete MPV decoder restart", error)
-      pendingRestartDecoderOverride = null
-      pendingRestartResumePlaying = null
-      pendingRestartPlaylistIndex = null
-      pendingRestartMediaUri = null
-      isDecoderRestarting = false
-      player.isExiting = false
-      viewModel.setMpvActive(mpvInitialized)
+    runOnUiThread {
+      runCatching {
+        MPVLib.removeLogObserver(vulkanLogObserver)
+        MPVLib.removeObserver(playerObserver)
+        player.destroy()
+        mpvInitialized = false
+        window.decorView.postDelayed(
+          {
+            if (!isFinishing && !isDestroyed) {
+              recreate()
+            }
+          },
+          100L,
+        )
+      }.onFailure { error ->
+        Log.e(TAG, "Failed to complete MPV decoder restart", error)
+        pendingRestartDecoderOverride = null
+        pendingRestartResumePlaying = null
+        pendingRestartPlaylistIndex = null
+        pendingRestartMediaUri = null
+        isDecoderRestarting = false
+        player.isExiting = false
+        viewModel.setMpvActive(mpvInitialized)
+      }
     }
   }
 
@@ -868,11 +976,15 @@ class PlayerActivity :
     }
     runCatching {
       val isInPip = isInPictureInPictureMode
-      val shouldPause = (!audioPreferences.automaticBackgroundPlayback.get() && !isManualBackgroundPlayback) || 
-                        (isUserFinishing && !isManualBackgroundPlayback)
+      val keepPlayingInBackground = isBackgroundPlaybackActive() && !isUserFinishing
+      if (keepPlayingInBackground && isReady) {
+        isManualBackgroundPlayback = true
+        startBackgroundPlayback()
+      }
+      val shouldPause = (!keepPlayingInBackground && !isManualBackgroundPlayback) || isUserFinishing
 
       // OPTIMIZATION: Stop playback immediately if finishing to reduce cleanup overhead
-      if (isFinishing && !isManualBackgroundPlayback) {
+      if (isFinishing && !isManualBackgroundPlayback && !keepPlayingInBackground) {
         viewModel.pause()
         // Tell MPV to stop processing to reduce busywork during cleanup
         MPVLib.command("stop")
@@ -882,7 +994,7 @@ class PlayerActivity :
       }
 
       // Restore UI immediately when user is finishing for instant feedback
-      if (isUserFinishing && !isInPip && !isManualBackgroundPlayback) {
+      if (isUserFinishing && !isInPip && !isManualBackgroundPlayback && !keepPlayingInBackground) {
         restoreSystemUI()
       }
 
@@ -956,10 +1068,10 @@ class PlayerActivity :
         noisyReceiverRegistered = false
       }
 
-      // Handle background playback based on preferences
-      val shouldAllowBackgroundPlayback = isManualBackgroundPlayback || 
-                                          audioPreferences.automaticBackgroundPlayback.get()
-      
+      // Handle background playback based on preferences or armed session toggle
+      val shouldAllowBackgroundPlayback =
+        !isUserFinishing && (isManualBackgroundPlayback || isBackgroundPlaybackActive())
+
       // Pause playback if background playback is not enabled and user is finishing
       if (!shouldAllowBackgroundPlayback && (isUserFinishing || isFinishing)) {
         viewModel.pause()
@@ -992,8 +1104,12 @@ class PlayerActivity :
         }
       }
       
-      // Reset manual background playback flag when returning to foreground
+      // Reset manual background playback flag and auto-disarm BG mode when returning to foreground
       isManualBackgroundPlayback = false
+      if (hasEnteredBackgroundSession) {
+        hasEnteredBackgroundSession = false
+        viewModel.disarmBackgroundPlayback()
+      }
     }.onFailure { e ->
       Log.e(TAG, "Error during onStart", e)
     }
@@ -1089,12 +1205,14 @@ class PlayerActivity :
     }
 
     // NOW initialize MPV - it will find and load the scripts we just copied
+    player.forceOpenGlOverride = forceOpenGlOverride
     player.initialize(filesDir.path, cacheDir.path)
     mpvInitialized = true
     Log.d(TAG, "MPV initialized")
 
-    // Add observer after initialization
+    // Add observers after initialization
     MPVLib.addObserver(playerObserver)
+    runCatching { MPVLib.addLogObserver(vulkanLogObserver) }
   }
 
   /**
@@ -1628,6 +1746,7 @@ class PlayerActivity :
       if (viewModel.videoAspect.value == VideoAspect.Stretch && viewModel.currentAspectRatio.value < 0) {
         viewModel.changeVideoAspect(VideoAspect.Stretch, showUpdate = false)
       }
+      player.requestPausedSurfaceSync()
     } else {
       viewModel.hideControls()
     }
@@ -1867,6 +1986,9 @@ class PlayerActivity :
         if (!isReady) {
           isReady = true
         }
+        if (player.isVulkanBackendActive && !forceOpenGlOverride) {
+          scheduleVulkanRenderWatchdog()
+        }
       }
     }
   }
@@ -1880,6 +2002,7 @@ class PlayerActivity :
     val hdrType = player.currentVideoHdrType()
     player.applyHardwarePlusHdrForSource(hdrType)
     viewModel.onVideoLoaded(hdrType)
+    scheduleVulkanRenderWatchdog()
     val resumePlaying =
       pendingRestartResumePlaying ?: if (intent.hasExtra(EXTRA_RESUME_PLAYING)) {
         intent.getBooleanExtra(EXTRA_RESUME_PLAYING, true).also {
@@ -2038,7 +2161,128 @@ class PlayerActivity :
    * a file-local load option prevents mpv from presenting or playing timestamp zero
    * while the database-backed resume seek is still pending.
    */
+  private fun flushPendingSurfaceLoad() {
+    val queuedUri = pendingSurfaceLoadUri ?: return
+    pendingSurfaceLoadUri = null
+    surfaceLoadTimeoutJob?.cancel()
+    surfaceLoadTimeoutJob = null
+    if (!mpvInitialized || isFinishing || isDestroyed || isDecoderRestarting) return
+    dispatchLoadFileWithSavedPosition(queuedUri)
+  }
+
   private fun loadFileWithSavedPosition(playableUri: String) {
+    if (!player.isSurfaceReadyForPlayback()) {
+      // On cold external launches (e.g. file manager ACTION_VIEW), SurfaceView may not have
+      // attached its Android Surface yet when onCreate runs. Deferring loadfile until the
+      // surface reports valid dimensions guarantees video renders immediately alongside audio.
+      pendingSurfaceLoadUri = playableUri
+      surfaceLoadTimeoutJob?.cancel()
+      surfaceLoadTimeoutJob =
+        lifecycleScope.launch {
+          delay(450L)
+          flushPendingSurfaceLoad()
+        }
+      return
+    }
+    pendingSurfaceLoadUri = null
+    surfaceLoadTimeoutJob?.cancel()
+    surfaceLoadTimeoutJob = null
+    dispatchLoadFileWithSavedPosition(playableUri)
+  }
+
+  private fun scheduleVulkanRenderWatchdog() {
+    vulkanWatchdogJob?.cancel()
+    vulkanWatchdogJob = null
+    if (forceOpenGlOverride || !player.isVulkanBackendActive || isDecoderRestarting || vulkanFallbackTriggered.get()) return
+    vulkanWatchdogJob =
+      lifecycleScope.launch {
+        var checkCount = 0
+        var consecutiveFallbacks = 0
+        while (isActive) {
+          val pollDelayMs = if (checkCount < 10) 600L else 1500L
+          delay(pollDelayMs)
+          checkCount++
+          if (!mpvInitialized || isDecoderRestarting || isFinishing || isDestroyed || forceOpenGlOverride || vulkanFallbackTriggered.get()) {
+            return@launch
+          }
+          val hasVideoTrack = (MPVLib.getPropertyInt("vid") ?: 0) > 0
+          val isPaused = MPVLib.getPropertyBoolean("pause") == true
+          val voConfigured = MPVLib.getPropertyBoolean("vo-configured") == true
+          val currentVo = MPVLib.getPropertyString("current-vo")?.trim().orEmpty()
+          val outWidth = MPVLib.getPropertyInt("video-out-params/dw") ?: 0
+          val outHeight = MPVLib.getPropertyInt("video-out-params/dh") ?: 0
+          when (
+            evaluateVulkanHealthCheck(
+              vulkanActive = player.isVulkanBackendActive,
+              fileLoaded = true,
+              hasVideoTrack = hasVideoTrack,
+              isPaused = isPaused,
+              voConfigured = voConfigured,
+              currentVo = currentVo,
+              videoOutWidth = outWidth,
+              videoOutHeight = outHeight,
+              alreadyRecovered = vulkanFallbackTriggered.get(),
+            )
+          ) {
+            VulkanHealthAction.FALLBACK -> {
+              consecutiveFallbacks++
+              val missingVo = currentVo.isBlank() || currentVo == "null"
+              if (missingVo || consecutiveFallbacks >= 2) {
+                triggerVulkanFallbackToOpenGl()
+                return@launch
+              }
+            }
+
+            VulkanHealthAction.HEALTHY, VulkanHealthAction.WAIT -> {
+              consecutiveFallbacks = 0
+            }
+          }
+        }
+      }
+  }
+
+  private fun triggerVulkanFallbackToOpenGl() {
+    if (!mpvInitialized || isDecoderRestarting || isFinishing || isDestroyed || forceOpenGlOverride) return
+    if (!vulkanFallbackTriggered.compareAndSet(false, true)) return
+    vulkanWatchdogJob?.cancel()
+    vulkanWatchdogJob = null
+    forceOpenGlOverride = true
+    pendingRestartForceOpenGl = true
+    player.forceOpenGlOverride = true
+    decoderPreferences.useVulkan.set(false)
+    Toast.makeText(
+      this@PlayerActivity,
+      getString(R.string.player_vulkan_fallback_opengl),
+      Toast.LENGTH_SHORT,
+    ).show()
+    restartPlaybackOnOpenGl()
+  }
+
+  private fun restartPlaybackOnOpenGl() {
+    if (!mpvInitialized || isDecoderRestarting || isFinishing || isDestroyed) return
+    lifecycleScope.launch {
+      val wasPlaying = MPVLib.getPropertyBoolean("pause") != true
+      runCatching { MPVLib.setPropertyBoolean("pause", true) }
+      if (fileName.isNotBlank()) {
+        saveVideoPlaybackState(fileName)
+        savePlaybackStateJob?.join()
+      }
+      val resolvedRestartPath =
+        parsePathFromIntent(intent)
+          ?.takeIf { it.startsWith("/") && File(it).exists() }
+          ?.let { Uri.fromFile(File(it)).toString() }
+          ?: playlist.getOrNull(playlistIndex)?.toString()
+          ?: intent.dataString
+      pendingRestartDecoderOverride = player.requestedDecoder
+      pendingRestartResumePlaying = wasPlaying
+      pendingRestartPlaylistIndex = playlistIndex
+      pendingRestartMediaUri = resolvedRestartPath
+      pendingRestartForceOpenGl = true
+      beginDecoderRestart()
+    }
+  }
+
+  private fun dispatchLoadFileWithSavedPosition(playableUri: String) {
     val requestedIdentifier = mediaIdentifier
     val requestGeneration = ++fileLoadRequestGeneration
     if (!playerPreferences.savePositionOnQuit.get() || requestedIdentifier.isBlank()) {
@@ -2566,6 +2810,33 @@ class PlayerActivity :
   override fun onNewIntent(intent: Intent) {
     super.onNewIntent(intent)
 
+    if (intent.getBooleanExtra(MediaPlaybackService.EXTRA_FROM_NOTIFICATION, false)) {
+      isManualBackgroundPlayback = false
+      hasEnteredBackgroundSession = false
+      viewModel.disarmBackgroundPlayback()
+      return
+    }
+
+    val incomingFileName =
+      getFileName(intent).ifBlank { intent.data?.lastPathSegment ?: "Unknown Video" }
+    val incomingIdentifier = getMediaIdentifier(intent, incomingFileName)
+    if (
+      isReady &&
+      mpvInitialized &&
+      (hasEnteredBackgroundSession || isManualBackgroundPlayback) &&
+      incomingIdentifier.isNotBlank() &&
+      incomingIdentifier == mediaIdentifier
+    ) {
+      isManualBackgroundPlayback = false
+      hasEnteredBackgroundSession = false
+      viewModel.disarmBackgroundPlayback()
+      return
+    }
+
+    isManualBackgroundPlayback = false
+    hasEnteredBackgroundSession = false
+    viewModel.disarmBackgroundPlayback()
+
     // Update the intent first so getFileName uses the new intent data
     setIntent(intent)
 
@@ -2719,6 +2990,7 @@ class PlayerActivity :
    */
   private fun setOrientation() {
     val orientationPref = playerPreferences.orientation.get()
+    viewModel.syncOrientationWithPreference(orientationPref)
 
     requestedOrientation =
       when (orientationPref) {
@@ -3066,31 +3338,51 @@ class PlayerActivity :
     mediaPlaybackService = null
   }
 
+  private fun isBackgroundPlaybackActive(): Boolean =
+    viewModel.isBackgroundPlaybackArmed.value || audioPreferences.automaticBackgroundPlayback.get()
+
+  @RequiresApi(Build.VERSION_CODES.P)
+  private fun returnToAppInBackground() {
+    if (fileName.isBlank() || !isReady) {
+      Log.w(TAG, "Cannot return to app in background: video not ready")
+      return
+    }
+    Log.d(TAG, "Returning to MainActivity with background playback active")
+    isManualBackgroundPlayback = true
+    hasEnteredBackgroundSession = true
+    startBackgroundPlayback()
+    restoreSystemUI()
+    val mainIntent =
+      Intent(this, app.marlboroadvance.mpvex.MainActivity::class.java).apply {
+        flags = Intent.FLAG_ACTIVITY_REORDER_TO_FRONT or Intent.FLAG_ACTIVITY_SINGLE_TOP
+      }
+    runCatching {
+      startActivity(mainIntent)
+    }.onFailure {
+      moveTaskToBack(true)
+    }
+  }
+
+  @RequiresApi(Build.VERSION_CODES.P)
+  private fun enterBackgroundPlaybackTask() {
+    if (fileName.isBlank() || !isReady) {
+      Log.w(TAG, "Cannot enter background playback: video not ready")
+      return
+    }
+    Log.d(TAG, "Entering background playback via home/minimize")
+    isManualBackgroundPlayback = true
+    hasEnteredBackgroundSession = true
+    startBackgroundPlayback()
+    restoreSystemUI()
+    moveTaskToBack(true)
+  }
+
   /**
-   * Manually triggers background playback when the user clicks the background playback button.
-   * This works independently of the automaticBackgroundPlayback preference.
+   * Manually triggers background playback when requested externally.
    */
   @RequiresApi(Build.VERSION_CODES.P)
   fun triggerBackgroundPlayback() {
-    if (fileName.isBlank() || !isReady) {
-      Log.w(TAG, "Cannot trigger background playback: video not ready")
-      return
-    }
-
-    Log.d(TAG, "User triggered background playback")
-    
-    // Set flag to enable background playback (same logic as automatic)
-    isManualBackgroundPlayback = true
-    
-    // Restore system UI before going to background
-    restoreSystemUI()
-    
-    // Move to background by going to home screen (same behavior as automatic)
-    val intent = Intent(Intent.ACTION_MAIN).apply {
-      addCategory(Intent.CATEGORY_HOME)
-      flags = Intent.FLAG_ACTIVITY_NEW_TASK
-    }
-    startActivity(intent)
+    enterBackgroundPlaybackTask()
   }
 
   // ==================== PlayerHost ====================
@@ -3111,6 +3403,10 @@ class PlayerActivity :
     set(value) {
       requestedOrientation = value
     }
+
+  override fun applyConfiguredOrientation() {
+    setOrientation()
+  }
 
   // ==================== Playlist Management ====================
 
@@ -3601,6 +3897,7 @@ class PlayerActivity :
 
   companion object {
     private const val EXTRA_DECODER_OVERRIDE = "mpvex.decoder_override"
+    private const val EXTRA_FORCE_OPENGL = "mpvex.force_opengl"
     private const val EXTRA_RESUME_PLAYING = "mpvex.resume_playing"
     private const val EXTRA_RESTART_PLAYLIST_INDEX = "mpvex.restart_playlist_index"
     private const val EXTRA_RESTART_MEDIA_URI = "mpvex.restart_media_uri"

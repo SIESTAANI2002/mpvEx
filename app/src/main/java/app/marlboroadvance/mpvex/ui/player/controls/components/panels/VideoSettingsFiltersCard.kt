@@ -23,7 +23,10 @@ import app.marlboroadvance.mpvex.preferences.preference.collectAsState
 import app.marlboroadvance.mpvex.preferences.preference.deleteAndGet
 import app.marlboroadvance.mpvex.presentation.components.ExpandableCard
 import app.marlboroadvance.mpvex.presentation.components.SliderItem
+import app.marlboroadvance.mpvex.ui.player.VideoDynamicRange
 import app.marlboroadvance.mpvex.ui.player.VideoFilters
+import app.marlboroadvance.mpvex.ui.player.classifyVideoHdrType
+import app.marlboroadvance.mpvex.ui.player.computeEffectiveVideoFilters
 import app.marlboroadvance.mpvex.ui.player.controls.CARDS_MAX_WIDTH
 import app.marlboroadvance.mpvex.ui.player.controls.panelCardsColors
 import app.marlboroadvance.mpvex.ui.theme.spacing
@@ -53,16 +56,43 @@ fun VideoSettingsFiltersCard(modifier: Modifier = Modifier) {
   ) {
     ProvidePreferenceLocals {
       Column {
+        fun applyAllEffectiveFilters() {
+          val isSdr =
+            classifyVideoHdrType(
+              transfer = MPVLib.getPropertyString("video-params/gamma"),
+              primaries = MPVLib.getPropertyString("video-params/primaries"),
+              signalPeak = MPVLib.getPropertyDouble("video-params/sig-peak"),
+            ).dynamicRange != VideoDynamicRange.HDR
+          val effective =
+            computeEffectiveVideoFilters(
+              brightness = decoderPreferences.brightnessFilter.get(),
+              saturation = decoderPreferences.saturationFilter.get(),
+              contrast = decoderPreferences.contrastFilter.get(),
+              gamma = decoderPreferences.gammaFilter.get(),
+              hue = decoderPreferences.hueFilter.get(),
+              sharpness = decoderPreferences.sharpnessFilter.get(),
+              sdrHdrLookActive = isSdr && decoderPreferences.boostSdrToHdr.get(),
+            )
+          MPVLib.setPropertyInt(VideoFilters.BRIGHTNESS.mpvProperty, effective.brightness)
+          MPVLib.setPropertyInt(VideoFilters.SATURATION.mpvProperty, effective.saturation)
+          MPVLib.setPropertyInt(VideoFilters.CONTRAST.mpvProperty, effective.contrast)
+          MPVLib.setPropertyInt(VideoFilters.GAMMA.mpvProperty, effective.gamma)
+          MPVLib.setPropertyInt(VideoFilters.HUE.mpvProperty, effective.hue)
+          MPVLib.setPropertyDouble(VideoFilters.SHARPNESS.mpvProperty, effective.sharpness)
+        }
+
         TextButton(
           onClick = {
             VideoFilters.entries.forEach {
-              MPVLib.setPropertyInt(it.mpvProperty, it.preference(decoderPreferences).deleteAndGet())
+              it.preference(decoderPreferences).deleteAndGet()
             }
+            applyAllEffectiveFilters()
           },
         ) {
           Text(text = stringResource(id = R.string.generic_reset))
         }
 
+        val onSliderDrag = LocalOnPanelSliderDrag.current
         VideoFilters.entries.forEach { filter ->
           val value by filter.preference(decoderPreferences).collectAsState()
           SliderItem(
@@ -71,10 +101,11 @@ fun VideoSettingsFiltersCard(modifier: Modifier = Modifier) {
             valueText = value.toString(),
             onChange = {
               filter.preference(decoderPreferences).set(it)
-              MPVLib.setPropertyInt(filter.mpvProperty, it)
+              applyAllEffectiveFilters()
             },
             max = filter.max,
             min = filter.min,
+            onDragStateChange = onSliderDrag,
           )
         }
 

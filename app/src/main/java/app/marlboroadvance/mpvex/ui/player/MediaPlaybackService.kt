@@ -39,6 +39,7 @@ class MediaPlaybackService :
     private const val TAG = "MediaPlaybackService"
     private const val NOTIFICATION_ID = 1
     private const val NOTIFICATION_CHANNEL_ID = "mpvex_playback_channel"
+    const val EXTRA_FROM_NOTIFICATION = "mpvex.from_notification"
 
     @Volatile
     internal var thumbnail: Bitmap? = null
@@ -301,7 +302,8 @@ class MediaPlaybackService :
   private fun buildNotification(): Notification {
     val openAppIntent =
       Intent(this, PlayerActivity::class.java).apply {
-        flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
+        flags = Intent.FLAG_ACTIVITY_REORDER_TO_FRONT or Intent.FLAG_ACTIVITY_SINGLE_TOP
+        putExtra(EXTRA_FROM_NOTIFICATION, true)
       }
     val pendingIntent =
       PendingIntent.getActivity(

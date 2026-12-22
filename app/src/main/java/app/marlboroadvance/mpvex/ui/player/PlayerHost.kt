@@ -27,4 +27,5 @@ interface PlayerHost {
   fun abandonAudioFocus()
   fun switchDecoder(decoder: Decoder)
   fun applySdrHdrBoost(enabled: Boolean, sourceType: VideoHdrType)
+  fun applyConfiguredOrientation()
 }

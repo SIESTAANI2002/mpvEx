@@ -1,10 +1,13 @@
 package app.marlboroadvance.mpvex.ui.player.controls
 
+import android.content.res.Configuration
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -14,6 +17,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.unit.dp
 import app.marlboroadvance.mpvex.ui.player.Panels
 import app.marlboroadvance.mpvex.ui.player.controls.components.panels.AudioDelayPanel
@@ -27,13 +31,19 @@ fun PlayerPanels(
   onDismissRequest: () -> Unit,
   modifier: Modifier = Modifier,
 ) {
+  val isPortrait = LocalConfiguration.current.orientation == Configuration.ORIENTATION_PORTRAIT
+
   AnimatedContent(
     targetState = panelShown,
     label = "panels",
-    contentAlignment = Alignment.CenterEnd,
+    contentAlignment = if (isPortrait) Alignment.BottomCenter else Alignment.CenterEnd,
     contentKey = { it.name },
     transitionSpec = {
-      fadeIn() + slideInHorizontally { it / 3 } togetherWith fadeOut() + slideOutHorizontally { it / 2 }
+      if (isPortrait) {
+        fadeIn() + slideInVertically { it / 3 } togetherWith fadeOut() + slideOutVertically { it / 2 }
+      } else {
+        fadeIn() + slideInHorizontally { it / 3 } togetherWith fadeOut() + slideOutHorizontally { it / 2 }
+      }
     },
     modifier = modifier,
   ) { currentPanel ->

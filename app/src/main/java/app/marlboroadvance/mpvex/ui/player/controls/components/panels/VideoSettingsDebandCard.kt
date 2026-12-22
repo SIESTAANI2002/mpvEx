@@ -76,16 +76,17 @@ fun VideoSettingsDebandCard(modifier: Modifier = Modifier) {
                 decoderPreferences.debanding.set(it)
                 when (it) {
                   Debanding.None -> {
-                    MPVLib.setOptionString("deband", "no")
-                    MPVLib.command("vf", "remove", "@deband")
+                    MPVLib.setPropertyString("deband", "no")
+                    runCatching { MPVLib.command("vf", "remove", "@deband") }
                   }
                   Debanding.CPU -> {
-                    MPVLib.setOptionString("deband", "no")
-                    MPVLib.command("vf", "add", "@deband:gradfun=radius=12")
+                    MPVLib.setPropertyString("deband", "no")
+                    runCatching { MPVLib.command("vf", "remove", "@deband") }
+                    runCatching { MPVLib.command("vf", "add", "@deband:gradfun=radius=12") }
                   }
                   Debanding.GPU -> {
-                    MPVLib.setOptionString("deband", "yes")
-                    MPVLib.command("vf", "remove", "@deband")
+                    runCatching { MPVLib.command("vf", "remove", "@deband") }
+                    MPVLib.setPropertyString("deband", "yes")
                   }
                 }
               },
@@ -104,8 +105,8 @@ fun VideoSettingsDebandCard(modifier: Modifier = Modifier) {
           TextButton(
             onClick = {
               decoderPreferences.debanding.set(Debanding.None)
-              MPVLib.setOptionString("deband", "no")
-              MPVLib.command("vf", "remove", "@deband")
+              MPVLib.setPropertyString("deband", "no")
+              runCatching { MPVLib.command("vf", "remove", "@deband") }
               DebandSettings.entries.forEach {
                 MPVLib.setPropertyInt(it.mpvProperty, it.preference(decoderPreferences).deleteAndGet())
               }
@@ -121,6 +122,23 @@ fun VideoSettingsDebandCard(modifier: Modifier = Modifier) {
           }
         }
 
+        Text(
+          text = stringResource(R.string.player_deband_description),
+          style = MaterialTheme.typography.bodySmall,
+          color = MaterialTheme.colorScheme.onSurfaceVariant,
+          modifier = Modifier.padding(horizontal = MaterialTheme.spacing.medium, vertical = MaterialTheme.spacing.extraSmall),
+        )
+
+        if (deband == Debanding.CPU) {
+          Text(
+            text = stringResource(R.string.player_deband_cpu_hwplus_note),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(horizontal = MaterialTheme.spacing.medium, vertical = MaterialTheme.spacing.extraSmall),
+          )
+        }
+
+        val onSliderDrag = LocalOnPanelSliderDrag.current
         DebandSettings.entries.forEach { debandSettings ->
           val value by debandSettings.preference(decoderPreferences).collectAsState()
           SliderItem(
@@ -133,6 +151,7 @@ fun VideoSettingsDebandCard(modifier: Modifier = Modifier) {
             },
             min = debandSettings.start,
             max = debandSettings.end,
+            onDragStateChange = onSliderDrag,
           )
         }
       }

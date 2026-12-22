@@ -144,6 +144,21 @@ object DecoderPreferencesScreen : Screen {
 
               PreferenceDivider()
 
+              val autoFallbackToSw by preferences.autoFallbackToSw.collectAsState()
+              SwitchPreference(
+                value = autoFallbackToSw,
+                onValueChange = { preferences.autoFallbackToSw.set(it) },
+                title = { Text(stringResource(R.string.pref_decoder_hw_fallback_title)) },
+                summary = {
+                  Text(
+                    stringResource(R.string.pref_decoder_hw_fallback_summary),
+                    color = MaterialTheme.colorScheme.outline,
+                  )
+                },
+              )
+
+              PreferenceDivider()
+
               val gpuNext by preferences.gpuNext.collectAsState()
               SwitchPreference(
                 value = gpuNext,
@@ -350,11 +365,11 @@ object DecoderPreferencesScreen : Screen {
             )
             GuideSection(
               title = "HW+ vs HW vs SW",
-              body = "• Hardware decoding+ (HW+): Uses zero-copy OpenGL surfaces for high-bitrate 4K video with minimal battery use.\n• Hardware decoding (HW): Copies frames cleanly from hardware MediaCodec; supports Vulkan and works reliably on all renderers.\n• Software decoding (SW): CPU decoding for maximum codec compatibility when hardware fails.",
+              body = "• HW+: Zero-copy hardware decoding for 4K/HDR with minimal battery usage and real Android colorspace HDR hints.\n• HW: Copy-back MediaCodec decoding that pairs cleanly with Vulkan and gpu-next linear HDR.\n• SW: Multi-threaded CPU decoding for maximum codec compatibility (auto-used when Auto fallback to SW is enabled).",
             )
             GuideSection(
               title = "Use Vulkan & gpu-next",
-              body = "Vulkan is a modern GPU graphics API (separate from video decoding). Because HW+ zero-copy uses OpenGL only, enabling Use Vulkan automatically switches Auto mode to Hardware decoding (HW) so Vulkan remains active.",
+              body = "For real HDR tone-mapping and SDR-to-HDR inverse tone-mapping, enable Use Vulkan + gpu-next on supported GPUs. On HW+, real Android colorspace hints are sent directly without fake tint filters.",
             )
           }
         },

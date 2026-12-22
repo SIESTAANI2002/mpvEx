@@ -73,6 +73,24 @@ object SearchablePreferences {
                 category = "Appearance",
                 screen = AppearancePreferencesScreen,
             ))
+            add(SearchablePreference(
+                titleRes = R.string.pref_appearance_player_theme_title,
+                keywords = listOf("player theme", "button style", "pill", "neon", "icon style", "color wheel", "seekbar", "volume", "brightness"),
+                category = "Appearance",
+                screen = AppearancePreferencesScreen,
+            ))
+            add(SearchablePreference(
+                titleRes = R.string.player_seekbar_style_section,
+                keywords = listOf("seekbar", "style", "wavy", "pill", "segmented", "minimal", "neon"),
+                category = "Appearance",
+                screen = AppearancePreferencesScreen,
+            ))
+            add(SearchablePreference(
+                titleRes = R.string.player_slider_style_section,
+                keywords = listOf("volume", "brightness", "slider", "style", "pill", "segmented", "neon"),
+                category = "Appearance",
+                screen = AppearancePreferencesScreen,
+            ))
 
             // Layout preferences
             add(SearchablePreference(

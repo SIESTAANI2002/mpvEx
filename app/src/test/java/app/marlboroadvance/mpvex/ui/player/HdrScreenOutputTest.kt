@@ -19,18 +19,18 @@ class HdrScreenOutputTest {
   }
 
   @Test
-  fun `sdr boost configures PQ BT2020 headroom and inverse tone mapping`() {
+  fun `sdr boost avoids raw PQ BT2020 forcing to prevent washed-out output`() {
     val normal = linearHdrSettings(true, false).toMap()
     val boosted = linearHdrSettings(true, true).toMap()
     assertEquals("no", normal["inverse-tone-mapping"])
     assertEquals("auto", normal["target-prim"])
     assertEquals("auto", normal["target-trc"])
     assertEquals("auto", normal["target-peak"])
-    assertEquals("yes", boosted["inverse-tone-mapping"])
-    assertEquals("bt.2020", boosted["target-prim"])
-    assertEquals("pq", boosted["target-trc"])
-    assertEquals("600", boosted["target-peak"])
-    assertEquals("spline", boosted["tone-mapping"])
+    assertEquals("no", boosted["inverse-tone-mapping"])
+    assertEquals("auto", boosted["target-prim"])
+    assertEquals("auto", boosted["target-trc"])
+    assertEquals("auto", boosted["target-peak"])
+    assertEquals("auto", boosted["target-colorspace-hint"])
   }
 
   @Test

@@ -21,6 +21,7 @@ class DecoderPreferences(
     )
   val gpuNext = preferenceStore.getBoolean("gpu_next")
   val useVulkan = preferenceStore.getBoolean("use_vulkan", false)
+  val autoFallbackToSw = preferenceStore.getBoolean("decoder_auto_fallback_sw", true)
   val boostSdrToHdr = preferenceStore.getBoolean("boost_sdr_to_hdr", false)
   val useYUV420P = preferenceStore.getBoolean("use_yuv420p", false)
 

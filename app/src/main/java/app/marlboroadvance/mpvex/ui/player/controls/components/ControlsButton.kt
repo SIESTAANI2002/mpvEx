@@ -38,6 +38,7 @@ fun ControlsButton(
   onLongClick: () -> Unit = {},
   title: String? = null,
   color: Color? = null,
+  iconModifier: Modifier = Modifier,
 ) {
   val interactionSource = remember { MutableInteractionSource() }
   val buttonStyle = rememberPlayerButtonStyle(overrideContentColor = color)
@@ -69,7 +70,7 @@ fun ControlsButton(
       contentDescription = title,
       tint = buttonStyle.contentColor,
       modifier =
-        Modifier
+        iconModifier
           .padding(MaterialTheme.spacing.small)
           .size(buttonStyle.iconDp),
     )

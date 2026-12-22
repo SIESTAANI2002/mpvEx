@@ -44,6 +44,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
@@ -72,6 +73,7 @@ fun PlayerSheet(
   customMaxHeight: Dp? = null,
   surfaceColor: Color? = null,
   backdropAlpha: Float = 0.5f,
+  surfaceAlpha: Float = 1f,
   content: @Composable () -> Unit,
 ) {
   val scope = rememberCoroutineScope()
@@ -92,10 +94,16 @@ fun PlayerSheet(
   }
 
   var backgroundAlpha by remember { mutableFloatStateOf(0f) }
+  val targetBackdropAlpha = if (surfaceAlpha < 0.99f) 0f else backgroundAlpha
   val alpha by animateFloatAsState(
-    backgroundAlpha,
+    targetBackdropAlpha,
     animationSpec = sheetAnimationSpec,
     label = "alpha",
+  )
+  val animatedSurfaceAlpha by animateFloatAsState(
+    targetValue = surfaceAlpha.coerceIn(0.15f, 1f),
+    animationSpec = tween(140),
+    label = "sheet_surface_alpha",
   )
 
   val decayAnimationSpec = rememberSplineBasedDecay<Float>()
@@ -163,7 +171,10 @@ fun PlayerSheet(
           ).windowInsetsPadding(
             WindowInsets.systemBars
               .only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal),
-          ).imePadding(),
+          ).imePadding()
+          .graphicsLayer {
+            this.alpha = animatedSurfaceAlpha
+          },
       shape = MaterialTheme.shapes.extraLarge.copy(bottomEnd = ZeroCornerSize, bottomStart = ZeroCornerSize),
       color = surfaceColor ?: MaterialTheme.colorScheme.surface,
       tonalElevation = tonalElevation,
