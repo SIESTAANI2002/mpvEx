@@ -4,6 +4,7 @@ import androidx.room.Dao
 import androidx.room.Query
 import androidx.room.Upsert
 import app.marlboroadvance.mpvex.database.entities.PlaybackStateEntity
+import kotlinx.coroutines.flow.Flow
 
 @Dao
 interface PlaybackStateDao {
@@ -33,6 +34,9 @@ interface PlaybackStateDao {
 
   @Query("SELECT * FROM PlaybackStateEntity")
   suspend fun getAllPlaybackStates(): List<PlaybackStateEntity>
+
+  @Query("SELECT * FROM PlaybackStateEntity")
+  fun observeAllPlaybackStates(): Flow<List<PlaybackStateEntity>>
 
   @Upsert
   suspend fun upsertAll(playbackStates: List<PlaybackStateEntity>)

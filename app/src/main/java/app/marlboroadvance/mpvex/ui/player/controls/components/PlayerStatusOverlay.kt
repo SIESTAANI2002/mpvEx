@@ -159,6 +159,24 @@ internal fun resolveFloatingQuickDockTopMarginDp(
   return (pillBottom + gapBelowPillDp).coerceAtLeast(4f).dp
 }
 
+internal fun resolvePortraitPopupTopMarginDp(
+  measuredPillBottomDp: Float?,
+  measuredAnchorBottomDp: Float?,
+  statusBarTopDp: Float,
+  controlsShown: Boolean,
+  gapBelowPillDp: Float = 8f,
+): Dp =
+  if (controlsShown) {
+    resolveFloatingQuickDockTopMarginDp(
+      measuredPillBottomDp = measuredPillBottomDp,
+      measuredAnchorBottomDp = measuredAnchorBottomDp,
+      statusBarTopDp = statusBarTopDp,
+      gapBelowPillDp = gapBelowPillDp,
+    )
+  } else {
+    (statusBarTopDp + 48f).coerceAtLeast(48f).dp
+  }
+
 internal fun formatVideoTimeProgress(
   positionSeconds: Float,
   durationSeconds: Float,
@@ -213,6 +231,11 @@ fun PlayerStatusOverlay(
       areControlsLocked = areControlsLocked,
       isPreviewing = isPreviewing,
     )
+  var latchedFixedSlot by remember { mutableStateOf(useFixedSlot) }
+  if (overlayActive) {
+    latchedFixedSlot = useFixedSlot
+  }
+  val renderFixedSlot = if (overlayActive) useFixedSlot else latchedFixedSlot
   val showLeftTime =
     shouldShowVideoTimeOverlay(
       enabled = enabled,
@@ -267,8 +290,8 @@ fun PlayerStatusOverlay(
     }
   }
 
-  val clampedAlpha = resolveStatusOverlayTextAlpha(useFixedSlot = useFixedSlot, configuredTextAlpha = textAlpha)
-  val baseTextColor = resolveStatusOverlayBaseColor(useFixedSlot = useFixedSlot, configuredTextColorArgb = textColorArgb)
+  val clampedAlpha = resolveStatusOverlayTextAlpha(useFixedSlot = renderFixedSlot, configuredTextAlpha = textAlpha)
+  val baseTextColor = resolveStatusOverlayBaseColor(useFixedSlot = renderFixedSlot, configuredTextColorArgb = textColorArgb)
   val contentColor = baseTextColor.copy(alpha = baseTextColor.alpha * clampedAlpha)
   val textShadow =
     remember(clampedAlpha) {
@@ -388,21 +411,21 @@ fun PlayerStatusOverlay(
         Modifier
           .align(
             when {
-              useFixedSlot -> Alignment.TopEnd
+              renderFixedSlot -> Alignment.TopEnd
               position == PlayerStatusOverlayPosition.Top -> Alignment.TopEnd
               else -> Alignment.BottomEnd
             },
           )
           .padding(
-            end = if (useFixedSlot) fixedEndPaddingDp else rightPadding,
+            end = if (renderFixedSlot) fixedEndPaddingDp else rightPadding,
             top =
               when {
-                useFixedSlot -> fixedTopMarginDp
+                renderFixedSlot -> fixedTopMarginDp
                 position == PlayerStatusOverlayPosition.Top -> dynamicVerticalMargin
                 else -> 0.dp
               },
             bottom =
-              if (!useFixedSlot && position == PlayerStatusOverlayPosition.Bottom) {
+              if (!renderFixedSlot && position == PlayerStatusOverlayPosition.Bottom) {
                 dynamicVerticalMargin
               } else {
                 0.dp
@@ -451,7 +474,7 @@ fun PlayerStatusOverlay(
         }
       }
 
-      if (useFixedSlot) {
+      if (renderFixedSlot) {
         Surface(
           shape = CircleShape,
           color = Color(0xFF141820).copy(alpha = 0.72f),

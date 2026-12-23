@@ -40,6 +40,13 @@ object SearchablePreferences {
                 screen = AppearancePreferencesScreen,
             ))
             add(SearchablePreference(
+                titleRes = R.string.pref_appearance_startup_tab_title,
+                summaryRes = R.string.pref_appearance_startup_tab_summary,
+                keywords = listOf("startup", "default", "tab", "home", "library", "playlists", "launch"),
+                category = "Appearance",
+                screen = AppearancePreferencesScreen,
+            ))
+            add(SearchablePreference(
                 titleRes = R.string.pref_appearance_unlimited_name_lines_title,
                 summaryRes = R.string.pref_appearance_unlimited_name_lines_summary,
                 keywords = listOf("name", "full", "truncate", "lines", "display"),
@@ -63,13 +70,6 @@ object SearchablePreferences {
                 titleRes = R.string.pref_appearance_auto_scroll_title,
                 summaryRes = R.string.pref_appearance_auto_scroll_summary,
                 keywords = listOf("scroll", "auto", "last played", "resume", "position"),
-                category = "Appearance",
-                screen = AppearancePreferencesScreen,
-            ))
-            add(SearchablePreference(
-                titleRes = R.string.pref_appearance_show_network_thumbnails_title,
-                summaryRes = R.string.pref_appearance_show_network_thumbnails_summary,
-                keywords = listOf("network", "thumbnail", "stream", "preview", "images"),
                 category = "Appearance",
                 screen = AppearancePreferencesScreen,
             ))
@@ -547,19 +547,6 @@ object SearchablePreferences {
             add(SearchablePreference(
                 titleRes = R.string.pref_advanced_input_conf,
                 keywords = listOf("input", "conf", "keybindings", "shortcuts", "keys", "controls"),
-                category = "Advanced",
-                screen = AdvancedPreferencesScreen,
-            ))
-            add(SearchablePreference(
-                titleRes = R.string.pref_advanced_enable_recently_played_title,
-                summaryRes = R.string.pref_advanced_enable_recently_played_summary,
-                keywords = listOf("recently", "played", "history", "enable", "track"),
-                category = "Advanced",
-                screen = AdvancedPreferencesScreen,
-            ))
-            add(SearchablePreference(
-                titleRes = R.string.pref_advanced_clear_playback_history,
-                keywords = listOf("clear", "history", "playback", "reset", "delete"),
                 category = "Advanced",
                 screen = AdvancedPreferencesScreen,
             ))

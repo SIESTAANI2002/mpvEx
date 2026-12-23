@@ -1,6 +1,7 @@
 package app.marlboroadvance.mpvex.di
 
 import app.marlboroadvance.mpvex.domain.hdr.HdrToysManager
+import app.marlboroadvance.mpvex.repository.SmartLibraryRepository
 import app.marlboroadvance.mpvex.repository.wyzie.WyzieSearchRepository
 import okhttp3.OkHttpClient
 import org.koin.dsl.module
@@ -17,4 +18,5 @@ val domainModule = module {
     }
     single { HdrToysManager(androidContext()) }
     single { WyzieSearchRepository(androidContext(), get(), get(), get()) }
+    single { SmartLibraryRepository(androidContext(), get(), get(), get(), get()) }
 }

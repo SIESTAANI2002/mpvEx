@@ -2,7 +2,6 @@ package app.marlboroadvance.mpvex.presentation.crash
 
 import android.app.Activity
 import android.content.ClipData
-import android.content.ClipboardManager
 import android.content.Intent
 import android.os.Build
 import android.os.Bundle
@@ -64,6 +63,7 @@ import app.marlboroadvance.mpvex.preferences.preference.collectAsState
 import app.marlboroadvance.mpvex.ui.theme.DarkMode
 import app.marlboroadvance.mpvex.ui.theme.MpvexTheme
 import app.marlboroadvance.mpvex.ui.theme.spacing
+import app.marlboroadvance.mpvex.utils.clipboard.SafeClipboard
 import `is`.xyz.mpv.Utils
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
@@ -75,14 +75,13 @@ import java.io.File
 import java.io.InputStreamReader
 
 class CrashActivity : ComponentActivity() {
-  private val clipboardManager by lazy { getSystemService(CLIPBOARD_SERVICE) as ClipboardManager }
-  private var logcat: String = ""
+  private var logcat by mutableStateOf("")
   private val appearancePreferences: AppearancePreferences by inject()
 
   override fun onCreate(savedInstanceState: Bundle?) {
     super.onCreate(savedInstanceState)
     lifecycle.coroutineScope.launch {
-      logcat = collectLogcat()
+      logcat = withContext(Dispatchers.IO) { collectLogcat() }
     }
     setContent {
       val dark by appearancePreferences.darkMode.collectAsState()
@@ -129,33 +128,30 @@ class CrashActivity : ComponentActivity() {
       false
     }
 
-  private fun isDatabaseCrash(
-    exceptionString: String,
-    logcat: String,
-  ): Boolean {
-    val databaseKeywords =
-      listOf(
-        "database",
-        "sqlite",
-        "room",
-        "mpvex.db",
-        "mpvexDatabase",
-        "android.database",
-        "androidx.room",
-        "SQLiteException",
-        "DatabaseException",
-        "android.database.sqlite",
-        "migration",
-        "FOREIGN KEY constraint failed",
-        "no such table",
-        "no such column",
-      )
-
-    val combinedLogs = "$exceptionString\n$logcat".lowercase()
-    return databaseKeywords.any { keyword -> combinedLogs.contains(keyword.lowercase()) }
-  }
-
   companion object {
+    internal fun isDatabaseCrash(
+      exceptionString: String,
+    ): Boolean {
+      if (exceptionString.isBlank()) return false
+      val lower = exceptionString.lowercase()
+      val databaseIndicators =
+        listOf(
+          "sqliteexception",
+          "sqlitedatabasecorruptexception",
+          "sqliteconstraintexception",
+          "android.database.sqlite",
+          "androidx.room",
+          "mpvex.db",
+          "mpvexdatabase",
+          "foreign key constraint failed",
+          "no such table",
+          "no such column",
+          "cannot verify the data integrity",
+          "migration didn't properly handle",
+        )
+
+      return databaseIndicators.any { indicator -> lower.contains(indicator) }
+    }
     suspend fun shareLogs(
       deviceInfo: String,
       exceptionString: String? = null,
@@ -163,7 +159,7 @@ class CrashActivity : ComponentActivity() {
       activity: Activity,
     ) {
       withContext(NonCancellable) {
-        val file = File(activity.cacheDir, "mpvex_logs.txt")
+        val file = File(activity.cacheDir, "anix_logs.txt")
         if (file.exists()) file.delete()
         file.createNewFile()
         file.appendText(concatLogs(deviceInfo, exceptionString, logcat))
@@ -198,12 +194,18 @@ class CrashActivity : ComponentActivity() {
         }.toString()
 
     fun collectLogcat(): String {
-      val process = Runtime.getRuntime()
-      val reader = BufferedReader(InputStreamReader(process.exec("logcat -d").inputStream))
-      val logcat = StringBuilder()
-      // reader.lines() looks much nicer so why not use it on devices that support it?
-      reader.lines().forEach(logcat::appendLine)
-      return logcat.toString()
+      return runCatching {
+        val process = Runtime.getRuntime().exec(arrayOf("logcat", "-d", "-t", "500"))
+        val raw =
+          BufferedReader(InputStreamReader(process.inputStream)).use { reader ->
+            buildString {
+              reader.lineSequence().forEach { line ->
+                appendLine(line)
+              }
+            }
+          }
+        SafeClipboard.truncate(raw, maxChars = 120_000, preserveTail = true)
+      }.getOrDefault("")
     }
 
     fun collectDeviceInfo(): String =
@@ -227,8 +229,8 @@ class CrashActivity : ComponentActivity() {
     val scope = rememberCoroutineScope()
     var databaseDeleted by remember { mutableStateOf(false) }
     val isDatabaseRelated =
-      remember(exceptionString, logcat) {
-        isDatabaseCrash(exceptionString, logcat)
+      remember(exceptionString) {
+        isDatabaseCrash(exceptionString)
       }
 
     Scaffold(
@@ -286,15 +288,16 @@ class CrashActivity : ComponentActivity() {
             ) { Text(stringResource(R.string.crash_screen_share)) }
             FilledIconButton(
               onClick = {
-                clipboardManager.setPrimaryClip(
-                  ClipData.newPlainText(
-                    null,
-                    concatLogs(collectDeviceInfo(), exceptionString, logcat),
-                  ),
+                SafeClipboard.copyText(
+                  context = this@CrashActivity,
+                  label = "Crash Logs",
+                  text = concatLogs(collectDeviceInfo(), exceptionString, logcat),
+                  preserveTail = true,
+                  toastMessage = "Crash logs copied",
                 )
               },
             ) {
-              Icon(Icons.Default.ContentCopy, null)
+              Icon(Icons.Default.ContentCopy, contentDescription = "Copy crash logs")
             }
           }
           OutlinedButton(

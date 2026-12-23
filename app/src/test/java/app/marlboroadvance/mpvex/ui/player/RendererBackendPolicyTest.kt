@@ -15,6 +15,7 @@ import app.marlboroadvance.mpvex.ui.player.controls.components.panels.resolvePan
 import app.marlboroadvance.mpvex.ui.player.controls.components.panels.resolvePanelMaxHeightFraction
 import app.marlboroadvance.mpvex.ui.player.controls.components.resolveFloatingQuickDockTopMarginDp
 import app.marlboroadvance.mpvex.ui.player.controls.components.resolvePlayerButtonStyle
+import app.marlboroadvance.mpvex.ui.player.controls.components.resolvePortraitPopupTopMarginDp
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -471,6 +472,98 @@ class RendererBackendPolicyTest {
         gapBelowPillDp = 8f,
       )
     assertEquals(130f, topMargin.value, 0.001f)
+  }
+
+  @Test
+  fun `portrait popup clears status pill when controls shown and clears status bar when hidden`() {
+    val shownTop =
+      resolvePortraitPopupTopMarginDp(
+        measuredPillBottomDp = 122f,
+        measuredAnchorBottomDp = 88f,
+        statusBarTopDp = 24f,
+        controlsShown = true,
+        gapBelowPillDp = 8f,
+      )
+    assertEquals(130f, shownTop.value, 0.001f)
+
+    val hiddenTop =
+      resolvePortraitPopupTopMarginDp(
+        measuredPillBottomDp = 122f,
+        measuredAnchorBottomDp = 88f,
+        statusBarTopDp = 24f,
+        controlsShown = false,
+        gapBelowPillDp = 8f,
+      )
+    assertEquals(72f, hiddenTop.value, 0.001f)
+  }
+
+  @Test
+  fun `auto decoder lag tracker triggers SW switch only after 3 consecutive laggy samples`() {
+    val tracker = AutoDecoderLagTracker(requiredConsecutiveSamples = 3)
+    val baseSample =
+      AutoLagSample(
+        requestedDecoder = Decoder.Auto,
+        activeDecoder = Decoder.HWPlus,
+        autoFallbackEnabled = true,
+        alreadyTriggered = false,
+        isPaused = false,
+        isPausedForCache = false,
+        isSeeking = false,
+        isPreparing = false,
+        voConfigured = true,
+        hwdecCurrent = "mediacodec",
+        elapsedSinceSettleMs = 4_000L,
+        containerFps = 24.0,
+        estimatedVfFps = 10.0,
+      )
+
+    // Baseline sample establishes deltas
+    assertFalse(tracker.onSample(baseSample, totalDroppedFrames = 0L, currentPlaybackTimeSec = 5.0, nowMs = 5_000L))
+    // 1st & 2nd laggy ticks do not trigger yet
+    assertFalse(tracker.onSample(baseSample, totalDroppedFrames = 6L, currentPlaybackTimeSec = 5.4, nowMs = 6_000L))
+    assertFalse(tracker.onSample(baseSample, totalDroppedFrames = 12L, currentPlaybackTimeSec = 5.8, nowMs = 7_000L))
+    // 3rd consecutive laggy tick triggers auto SW fallback
+    assertTrue(tracker.onSample(baseSample, totalDroppedFrames = 18L, currentPlaybackTimeSec = 6.2, nowMs = 8_000L))
+  }
+
+  @Test
+  fun `auto decoder lag tracker resets on healthy tick, seek, pause, settle grace, or SW mode`() {
+    val tracker = AutoDecoderLagTracker(requiredConsecutiveSamples = 3)
+    val lagSample =
+      AutoLagSample(
+        requestedDecoder = Decoder.Auto,
+        activeDecoder = Decoder.HW,
+        autoFallbackEnabled = true,
+        alreadyTriggered = false,
+        isPaused = false,
+        isPausedForCache = false,
+        isSeeking = false,
+        isPreparing = false,
+        voConfigured = true,
+        hwdecCurrent = "mediacodec-copy",
+        elapsedSinceSettleMs = 3_000L,
+        containerFps = 24.0,
+        estimatedVfFps = 11.0,
+      )
+
+    assertFalse(tracker.onSample(lagSample, totalDroppedFrames = 0L, currentPlaybackTimeSec = 5.0, nowMs = 5_000L))
+    assertFalse(tracker.onSample(lagSample, totalDroppedFrames = 5L, currentPlaybackTimeSec = 5.5, nowMs = 6_000L))
+    assertFalse(tracker.onSample(lagSample, totalDroppedFrames = 10L, currentPlaybackTimeSec = 6.0, nowMs = 7_000L))
+
+    // Healthy tick resets consecutive lag counter
+    val healthySample = lagSample.copy(estimatedVfFps = 23.9)
+    assertFalse(tracker.onSample(healthySample, totalDroppedFrames = 10L, currentPlaybackTimeSec = 7.0, nowMs = 8_000L))
+    assertFalse(tracker.onSample(lagSample, totalDroppedFrames = 15L, currentPlaybackTimeSec = 7.5, nowMs = 9_000L))
+
+    // Seeking or pause resets tracker
+    assertFalse(tracker.onSample(lagSample.copy(isSeeking = true), totalDroppedFrames = 20L, currentPlaybackTimeSec = 30.0, nowMs = 10_000L))
+    assertFalse(tracker.onSample(lagSample.copy(isPaused = true), totalDroppedFrames = 20L, currentPlaybackTimeSec = 30.0, nowMs = 11_000L))
+
+    // Settle grace period & already-SW / manual-HW samples never trigger
+    assertFalse(isSeverePlaybackLagSample(lagSample.copy(droppedFramesDelta = 10L, elapsedSinceSettleMs = 1_500L)))
+    assertFalse(isSeverePlaybackLagSample(lagSample.copy(droppedFramesDelta = 10L, requestedDecoder = Decoder.HWPlus)))
+    assertFalse(isSeverePlaybackLagSample(lagSample.copy(droppedFramesDelta = 10L, activeDecoder = Decoder.SW)))
+    assertFalse(isSeverePlaybackLagSample(lagSample.copy(droppedFramesDelta = 10L, hwdecCurrent = "no")))
   }
 
   @Test

@@ -7,6 +7,7 @@ import app.marlboroadvance.mpvex.di.FileManagerModule
 import app.marlboroadvance.mpvex.di.PreferencesModule
 import app.marlboroadvance.mpvex.presentation.crash.CrashActivity
 import app.marlboroadvance.mpvex.presentation.crash.GlobalExceptionHandler
+import app.marlboroadvance.mpvex.repository.SmartLibraryRepository
 import app.marlboroadvance.mpvex.utils.media.MediaLibraryEvents
 import `is`.xyz.mpv.FastThumbnails
 import kotlinx.coroutines.CoroutineScope
@@ -22,6 +23,7 @@ import org.koin.core.annotation.KoinExperimentalAPI
 class App : Application() {
   private val applicationScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
   private val metadataCache: VideoMetadataCacheRepository by inject()
+  private val smartLibraryRepository: SmartLibraryRepository by inject()
 
   override fun onCreate() {
     super.onCreate()
@@ -47,7 +49,18 @@ class App : Application() {
         metadataCache.performMaintenance()
       }
     }
-    
+
+    // Hydrate Smart Library disk cache synchronously before UI starts so Default Startup Tab = Library
+    // opens pre-loaded without a loading flash, then run one silent background sync.
+    runCatching {
+      smartLibraryRepository.hydrateCacheSync()
+    }
+    applicationScope.launch(Dispatchers.IO) {
+      runCatching {
+        smartLibraryRepository.syncOnceOnLaunch()
+      }
+    }
+
     // Trigger media scan on app launch to detect new videos
     applicationScope.launch {
       runCatching {

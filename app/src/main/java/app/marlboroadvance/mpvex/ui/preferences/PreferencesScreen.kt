@@ -1,6 +1,7 @@
 package app.marlboroadvance.mpvex.ui.preferences
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -48,25 +49,44 @@ object PreferencesScreen : Screen {
   @OptIn(ExperimentalMaterial3Api::class)
   @Composable
   override fun Content() {
+    PreferencesContent(isRootTab = false)
+  }
+
+  @OptIn(ExperimentalMaterial3Api::class)
+  @Composable
+  fun RootTabContent() {
+    PreferencesContent(isRootTab = true)
+  }
+
+  @OptIn(ExperimentalMaterial3Api::class)
+  @Composable
+  private fun PreferencesContent(isRootTab: Boolean) {
     val backstack = LocalBackStack.current
+    val navBarHeight = if (isRootTab) {
+      app.marlboroadvance.mpvex.ui.browser.LocalNavigationBarHeight.current
+    } else {
+      0.dp
+    }
     Scaffold(
       topBar = {
         TopAppBar(
           title = { 
             Text(
-              text = stringResource(R.string.pref_preferences),
+              text = stringResource(if (isRootTab) R.string.settings else R.string.pref_preferences),
               style = MaterialTheme.typography.headlineSmall,
               fontWeight = FontWeight.ExtraBold,
               color = MaterialTheme.colorScheme.primary,
             )
           },
           navigationIcon = {
-            IconButton(onClick = backstack::removeLastOrNull) {
-              Icon(
-                Icons.AutoMirrored.Outlined.ArrowBack, 
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.secondary,
-              )
+            if (!isRootTab) {
+              IconButton(onClick = backstack::removeLastOrNull) {
+                Icon(
+                  Icons.AutoMirrored.Outlined.ArrowBack, 
+                  contentDescription = stringResource(R.string.back),
+                  tint = MaterialTheme.colorScheme.secondary,
+                )
+              }
             }
           },
         )
@@ -74,6 +94,7 @@ object PreferencesScreen : Screen {
     ) { padding ->
       ProvidePreferenceLocals {
         LazyColumn(
+          contentPadding = PaddingValues(bottom = navBarHeight + 16.dp),
           modifier =
             Modifier
               .fillMaxSize()

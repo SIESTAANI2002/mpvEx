@@ -220,3 +220,142 @@ internal fun shouldTriggerVulkanFallbackToOpenGl(
     alreadyRecovered = alreadyRecovered,
   ) == VulkanHealthAction.FALLBACK
 
+internal const val AUTO_LAG_SETTLE_GRACE_MS = 2_500L
+internal const val AUTO_LAG_DROPS_PER_SEC_THRESHOLD = 4L
+internal const val AUTO_LAG_FPS_RATIO_THRESHOLD = 0.62
+
+internal data class AutoLagSample(
+  val requestedDecoder: Decoder,
+  val activeDecoder: Decoder,
+  val autoFallbackEnabled: Boolean,
+  val alreadyTriggered: Boolean,
+  val isPaused: Boolean,
+  val isPausedForCache: Boolean,
+  val isSeeking: Boolean,
+  val isPreparing: Boolean,
+  val voConfigured: Boolean,
+  val hwdecCurrent: String?,
+  val elapsedSinceSettleMs: Long,
+  val droppedFramesDelta: Long = 0L,
+  val containerFps: Double = 0.0,
+  val estimatedVfFps: Double = 0.0,
+  val playbackSpeed: Double = 1.0,
+  val playbackTimeDeltaSec: Double = 1.0,
+  val wallDeltaMs: Long = 1_000L,
+)
+
+internal fun isSeverePlaybackLagSample(sample: AutoLagSample): Boolean {
+  if (sample.requestedDecoder != Decoder.Auto) return false
+  if (sample.activeDecoder == Decoder.SW) return false
+  if (!sample.autoFallbackEnabled || sample.alreadyTriggered) return false
+  if (sample.isPaused || sample.isPausedForCache || sample.isSeeking || sample.isPreparing || !sample.voConfigured) {
+    return false
+  }
+  val hw = sample.hwdecCurrent?.trim()?.lowercase().orEmpty()
+  if (hw == "no" || hw == "sw") return false
+  if (sample.elapsedSinceSettleMs < AUTO_LAG_SETTLE_GRACE_MS) return false
+
+  if (sample.droppedFramesDelta >= AUTO_LAG_DROPS_PER_SEC_THRESHOLD) {
+    return true
+  }
+
+  val effectiveSpeed = sample.playbackSpeed.coerceIn(0.5, 4.0)
+  val hasReliableContainerFps = sample.containerFps in 18.0..240.0
+  val lowFps =
+    hasReliableContainerFps &&
+      sample.estimatedVfFps > 0.0 &&
+      sample.estimatedVfFps < (sample.containerFps * effectiveSpeed * AUTO_LAG_FPS_RATIO_THRESHOLD)
+  if (lowFps) {
+    return true
+  }
+
+  if (sample.wallDeltaMs in 700L..2_500L && sample.playbackTimeDeltaSec >= 0.0) {
+    val expectedAdvance = (sample.wallDeltaMs / 1000.0) * effectiveSpeed
+    val advanceRatio = sample.playbackTimeDeltaSec / expectedAdvance.coerceAtLeast(0.1)
+    val borderlineLowFps =
+      hasReliableContainerFps &&
+        sample.estimatedVfFps > 0.0 &&
+        sample.estimatedVfFps < (sample.containerFps * effectiveSpeed * 0.80)
+    if (advanceRatio < 0.55 && (sample.droppedFramesDelta >= 1L || borderlineLowFps)) {
+      return true
+    }
+  }
+  return false
+}
+
+internal class AutoDecoderLagTracker(
+  private val requiredConsecutiveSamples: Int = 3,
+) {
+  private var consecutiveLagSamples = 0
+  private var previousTotalDrops: Long? = null
+  private var previousPlaybackTimeSec: Double? = null
+  private var previousWallMs: Long? = null
+
+  fun reset() {
+    consecutiveLagSamples = 0
+    previousTotalDrops = null
+    previousPlaybackTimeSec = null
+    previousWallMs = null
+  }
+
+  fun onSample(
+    sample: AutoLagSample,
+    totalDroppedFrames: Long,
+    currentPlaybackTimeSec: Double,
+    nowMs: Long,
+  ): Boolean {
+    if (
+      sample.requestedDecoder != Decoder.Auto ||
+      sample.activeDecoder == Decoder.SW ||
+      !sample.autoFallbackEnabled ||
+      sample.alreadyTriggered ||
+      sample.isPaused ||
+      sample.isPausedForCache ||
+      sample.isSeeking ||
+      sample.isPreparing ||
+      !sample.voConfigured
+    ) {
+      reset()
+      return false
+    }
+
+    val prevDrops = previousTotalDrops
+    val prevTime = previousPlaybackTimeSec
+    val prevWall = previousWallMs
+    previousTotalDrops = totalDroppedFrames
+    previousPlaybackTimeSec = currentPlaybackTimeSec
+    previousWallMs = nowMs
+
+    if (prevDrops == null || prevTime == null || prevWall == null) {
+      return false
+    }
+
+    val droppedDelta = (totalDroppedFrames - prevDrops).coerceAtLeast(0L)
+    val wallDeltaMs = (nowMs - prevWall).coerceAtLeast(1L)
+    val timeDeltaSec = currentPlaybackTimeSec - prevTime
+
+    if (timeDeltaSec < -0.1 || timeDeltaSec > (wallDeltaMs / 1000.0) * sample.playbackSpeed.coerceAtLeast(1.0) + 1.5) {
+      consecutiveLagSamples = 0
+      return false
+    }
+
+    val evaluated =
+      isSeverePlaybackLagSample(
+        sample.copy(
+          droppedFramesDelta = droppedDelta,
+          playbackTimeDeltaSec = timeDeltaSec,
+          wallDeltaMs = wallDeltaMs,
+        ),
+      )
+    if (evaluated) {
+      consecutiveLagSamples++
+      if (consecutiveLagSamples >= requiredConsecutiveSamples) {
+        consecutiveLagSamples = 0
+        return true
+      }
+    } else {
+      consecutiveLagSamples = 0
+    }
+    return false
+  }
+}

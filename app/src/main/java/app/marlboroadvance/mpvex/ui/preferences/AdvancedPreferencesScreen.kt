@@ -39,13 +39,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.util.fastJoinToString
 import androidx.core.net.toUri
 import androidx.documentfile.provider.DocumentFile
 import app.marlboroadvance.mpvex.R
-import app.marlboroadvance.mpvex.database.MpvExDatabase
 import app.marlboroadvance.mpvex.domain.thumbnail.ThumbnailRepository
 import app.marlboroadvance.mpvex.preferences.AdvancedPreferences
 import app.marlboroadvance.mpvex.preferences.SettingsManager
@@ -54,7 +52,7 @@ import app.marlboroadvance.mpvex.presentation.Screen
 import app.marlboroadvance.mpvex.presentation.components.ConfirmDialog
 import app.marlboroadvance.mpvex.presentation.crash.CrashActivity
 import app.marlboroadvance.mpvex.ui.utils.LocalBackStack
-import app.marlboroadvance.mpvex.utils.history.RecentlyPlayedOps
+import app.marlboroadvance.mpvex.utils.clipboard.SafeClipboard
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -436,75 +434,6 @@ object AdvancedPreferencesScreen : Screen {
             }
           }
           
-          // Scripts Section
-          // History Section
-          item {
-            PreferenceSectionHeader(title = "History")
-          }
-          
-          item {
-            PreferenceCard {
-              var isConfirmDialogShown by remember { mutableStateOf(false) }
-              val mpvexDatabase = koinInject<MpvExDatabase>()
-              val enableRecentlyPlayed by preferences.enableRecentlyPlayed.collectAsState()
-              
-              SwitchPreference(
-                value = enableRecentlyPlayed,
-                onValueChange = preferences.enableRecentlyPlayed::set,
-                title = { Text(stringResource(R.string.pref_advanced_enable_recently_played_title)) },
-                summary = { 
-                  Text(
-                    stringResource(R.string.pref_advanced_enable_recently_played_summary),
-                    color = MaterialTheme.colorScheme.outline,
-                  ) 
-                },
-              )
-              
-              PreferenceDivider()
-              
-              Preference(
-                title = { Text(stringResource(R.string.pref_advanced_clear_playback_history)) },
-                onClick = { isConfirmDialogShown = true },
-              )
-              
-              if (isConfirmDialogShown) {
-                ConfirmDialog(
-                  stringResource(R.string.pref_advanced_clear_playback_history_confirm_title),
-                  stringResource(R.string.pref_advanced_clear_playback_history_confirm_subtitle),
-                  onConfirm = {
-                    scope.launch(Dispatchers.IO) {
-                      runCatching {
-                        mpvexDatabase.videoDataDao().clearAllPlaybackStates()
-                        RecentlyPlayedOps.clearAll()
-                      }.onSuccess {
-                        withContext(Dispatchers.Main) {
-                          isConfirmDialogShown = false
-                          Toast
-                            .makeText(
-                              context,
-                              context.getString(R.string.pref_advanced_cleared_playback_history),
-                              Toast.LENGTH_SHORT,
-                            ).show()
-                        }
-                      }.onFailure { error ->
-                        withContext(Dispatchers.Main) {
-                          isConfirmDialogShown = false
-                          Toast
-                            .makeText(
-                              context,
-                              "Failed to clear: ${error.message}",
-                              Toast.LENGTH_LONG,
-                            ).show()
-                        }
-                      }
-                    }
-                  },
-                  onCancel = { isConfirmDialogShown = false },
-                )
-              }
-            }
-          }
-          
           // Cache Section
           item {
             PreferenceSectionHeader(title = "Cache")
@@ -628,7 +557,6 @@ object AdvancedPreferencesScreen : Screen {
           item {
             PreferenceCard {
               val activity = LocalActivity.current!!
-              val clipboard = androidx.compose.ui.platform.LocalClipboardManager.current
               val verboseLogging by preferences.verboseLogging.collectAsState()
               
               SwitchPreference(
@@ -657,8 +585,16 @@ object AdvancedPreferencesScreen : Screen {
                   scope.launch(Dispatchers.IO) {
                     val deviceInfo = CrashActivity.collectDeviceInfo()
                     val logcat = CrashActivity.collectLogcat()
-    
-                    clipboard.setText(AnnotatedString(CrashActivity.concatLogs(deviceInfo, null, logcat)))
+                    val fullLogs = CrashActivity.concatLogs(deviceInfo, null, logcat)
+
+                    withContext(Dispatchers.Main) {
+                      SafeClipboard.copyText(
+                        context = context,
+                        label = "AniX Logs",
+                        text = fullLogs,
+                        preserveTail = true,
+                      )
+                    }
                     CrashActivity.shareLogs(deviceInfo, null, logcat, activity)
                   }
                 },

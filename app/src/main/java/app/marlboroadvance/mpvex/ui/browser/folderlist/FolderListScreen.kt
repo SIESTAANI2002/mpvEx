@@ -177,6 +177,7 @@ object FolderListScreen : Screen {
     val folderSortOrder by browserPreferences.folderSortOrder.collectAsState()
     val tapThumbnailToSelect by gesturePreferences.tapThumbnailToSelect.collectAsState()
     val enableRecentlyPlayed by advancedPreferences.enableRecentlyPlayed.collectAsState()
+    val autoScrollToLastPlayed by browserPreferences.autoScrollToLastPlayed.collectAsState()
 
     // UI state - use standalone states to avoid scroll issues with predictive back gesture
     val listState = rememberLazyListState()
@@ -352,9 +353,7 @@ object FolderListScreen : Screen {
             onCancelSelection = { selectionManager.clear() },
             onSortClick = { sortDialogOpen.value = true },
             onSearchClick = { isSearching = !isSearching },
-            onSettingsClick = {
-              backstack.add(app.marlboroadvance.mpvex.ui.preferences.PreferencesScreen)
-            },
+            onSettingsClick = null,
             onDeleteClick = { deleteDialogOpen.value = true },
             onRenameClick = null,
             isSingleSelection = selectionManager.isSingleSelection,
@@ -529,6 +528,7 @@ object FolderListScreen : Screen {
                 folders = filteredFolders,
                 foldersWithNewCount = foldersWithNewCount,
                 recentlyPlayedFilePath = recentlyPlayedFilePath,
+                autoScrollToLastPlayed = autoScrollToLastPlayed,
                 isLoading = isLoading,
                 scanStatus = scanStatus,
                 hasCompletedInitialLoad = hasCompletedInitialLoad,
@@ -598,6 +598,7 @@ private fun FolderListContent(
   folders: List<VideoFolder>,
   foldersWithNewCount: List<app.marlboroadvance.mpvex.ui.browser.folderlist.FolderWithNewCount>,
   recentlyPlayedFilePath: String?,
+  autoScrollToLastPlayed: Boolean,
   isLoading: Boolean,
   scanStatus: String?,
   hasCompletedInitialLoad: Boolean,
@@ -617,6 +618,32 @@ private fun FolderListContent(
   val isGridMode = mediaLayoutMode == MediaLayoutMode.GRID
   val showLoading = isLoading && !hasCompletedInitialLoad
   val showEmpty = folders.isEmpty() && hasCompletedInitialLoad && !foldersWereDeleted
+
+  var lastAutoScrolledKey by rememberSaveable { mutableStateOf<String?>(null) }
+  LaunchedEffect(autoScrollToLastPlayed, recentlyPlayedFilePath, folders, isGridMode, showLoading, showEmpty) {
+    if (!autoScrollToLastPlayed) {
+      lastAutoScrolledKey = null
+      return@LaunchedEffect
+    }
+    if (showLoading || showEmpty || folders.isEmpty()) return@LaunchedEffect
+    val normalizedTarget =
+      app.marlboroadvance.mpvex.ui.browser.base.BrowserAutoScroll.normalizeLocalPath(recentlyPlayedFilePath)
+        ?: return@LaunchedEffect
+    val targetIndex =
+      app.marlboroadvance.mpvex.ui.browser.base.BrowserAutoScroll.findFolderIndex(
+        folders = folders,
+        recentlyPlayedFilePath = normalizedTarget,
+      )
+    val scrollKey = "${isGridMode}|$normalizedTarget"
+    if (targetIndex >= 0 && lastAutoScrolledKey != scrollKey) {
+      if (isGridMode) {
+        gridState.scrollToItem(targetIndex)
+      } else {
+        listState.scrollToItem(targetIndex)
+      }
+      lastAutoScrolledKey = scrollKey
+    }
+  }
 
   // Scrollbar alpha animation
   val isAtTop by remember {
@@ -734,10 +761,11 @@ private fun GridContent(
     ) {
       items(folders.size) { index ->
         val folder = folders[index]
-        val isRecentlyPlayed = recentlyPlayedFilePath?.let { filePath ->
-          val file = File(filePath)
-          file.parent == folder.path
-        } ?: false
+        val isRecentlyPlayed =
+          app.marlboroadvance.mpvex.ui.browser.base.BrowserAutoScroll.isDirectChildOfFolder(
+            folderPath = folder.path,
+            recentlyPlayedFilePath = recentlyPlayedFilePath,
+          )
 
         val newCount = foldersWithNewCount
           .find { it.folder.bucketId == folder.bucketId }
@@ -803,10 +831,11 @@ private fun ListContent(
       ),
     ) {
       items(folders) { folder ->
-        val isRecentlyPlayed = recentlyPlayedFilePath?.let { filePath ->
-          val file = File(filePath)
-          file.parent == folder.path
-        } ?: false
+        val isRecentlyPlayed =
+          app.marlboroadvance.mpvex.ui.browser.base.BrowserAutoScroll.isDirectChildOfFolder(
+            folderPath = folder.path,
+            recentlyPlayedFilePath = recentlyPlayedFilePath,
+          )
 
         val newCount = foldersWithNewCount
           .find { it.folder.bucketId == folder.bucketId }

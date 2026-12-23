@@ -94,7 +94,6 @@ class FolderListViewModel(
       loadVideoFolders()
     } else {
       viewModelScope.launch(Dispatchers.IO) {
-        kotlinx.coroutines.delay(2000) // Wait 2 seconds before refreshing
         loadVideoFolders()
       }
     }
@@ -217,24 +216,20 @@ class FolderListViewModel(
         val thresholdDays = appearancePreferences.unplayedOldVideoDays.get()
         val thresholdMillis = thresholdDays * 24 * 60 * 60 * 1000L
         val currentTime = System.currentTimeMillis()
+        val playedTitles =
+          runCatching { playbackStateRepository.getAllPlaybackStates() }
+            .getOrDefault(emptyList())
+            .mapTo(HashSet()) { it.mediaTitle }
 
         val foldersWithCounts = folders.map { folder ->
           try {
-            // Get all videos in this folder
             val videos = app.marlboroadvance.mpvex.repository.MediaFileRepository
               .getVideosInFolder(getApplication(), folder.bucketId)
 
-            // Count new unplayed videos
             val newCount = videos.count { video ->
-              // Check if video was modified within threshold days
               val videoAge = currentTime - (video.dateModified * 1000)
               val isRecent = videoAge <= thresholdMillis
-
-              // Check if video has been played
-              // A video is considered "played" if it has any playback state
-              val playbackState = playbackStateRepository.getVideoDataByTitle(video.displayName)
-              val isUnplayed = playbackState == null
-
+              val isUnplayed = video.displayName !in playedTitles && video.title !in playedTitles
               isRecent && isUnplayed
             }
 

@@ -16,7 +16,7 @@ android {
   defaultConfig {
     // Keep the Kotlin namespace aligned with upstream to minimize merge conflicts,
     // while using a distinct application ID so this fork can be installed alongside it.
-    applicationId = "io.github.yaodao0yaodao.mpvex"
+    applicationId = "animetoki.anix.play"
     minSdk = 26
     targetSdk = 36
     versionCode = 13021

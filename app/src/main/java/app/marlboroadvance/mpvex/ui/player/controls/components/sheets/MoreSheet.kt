@@ -18,6 +18,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Tune
+import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Timer
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -26,6 +27,7 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -40,6 +42,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
@@ -61,6 +64,7 @@ fun MoreSheet(
   onDismissRequest: () -> Unit,
   onEnterFiltersPanel: () -> Unit,
   onOpenCustomizer: () -> Unit = {},
+  onOpenMediaInfo: () -> Unit = {},
   modifier: Modifier = Modifier,
 ) {
   val advancedPreferences = koinInject<AdvancedPreferences>()
@@ -161,13 +165,26 @@ fun MoreSheet(
           )
         }
       }
-      Button(
-        onClick = onOpenCustomizer,
+      Row(
         modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
+        horizontalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.smaller),
       ) {
-        Icon(imageVector = Icons.Default.Tune, contentDescription = null)
-        Spacer(Modifier.width(8.dp))
-        Text(text = stringResource(R.string.player_customize_controls_and_layout))
+        OutlinedButton(
+          onClick = onOpenMediaInfo,
+          modifier = Modifier.weight(1f).testTag("more_sheet_media_info_button"),
+        ) {
+          Icon(imageVector = Icons.Outlined.Info, contentDescription = null)
+          Spacer(Modifier.width(8.dp))
+          Text(text = stringResource(R.string.player_sheets_media_info))
+        }
+        Button(
+          onClick = onOpenCustomizer,
+          modifier = Modifier.weight(1f),
+        ) {
+          Icon(imageVector = Icons.Default.Tune, contentDescription = null)
+          Spacer(Modifier.width(8.dp))
+          Text(text = stringResource(R.string.player_customize_controls_and_layout))
+        }
       }
     }
   }

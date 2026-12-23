@@ -71,6 +71,7 @@ fun PlayerSheets(
   onStartSleepTimer: (Int) -> Unit,
   onOpenPanel: (Panels) -> Unit,
   onShowSheet: (Sheets) -> Unit,
+  onOpenMediaInfo: () -> Unit = {},
   onDismissRequest: () -> Unit,
 ) {
   val playerActivity = LocalActivity.current as? PlayerActivity
@@ -241,6 +242,7 @@ fun PlayerSheets(
         onDismissRequest = onDismissRequest,
         onEnterFiltersPanel = { onOpenPanel(Panels.VideoFilters) },
         onOpenCustomizer = { onShowSheet(Sheets.CustomizeControls) },
+        onOpenMediaInfo = onOpenMediaInfo,
       )
     }
 

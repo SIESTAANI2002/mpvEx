@@ -29,9 +29,6 @@ object RecentlyPlayedOps {
     launchSource: String? = null,
     playlistId: Int? = null,
   ) {
-    // Check if recently played feature is enabled
-    if (!preferences.enableRecentlyPlayed.get()) return
-
     val uri = Uri.parse(filePath)
 
     if (uri.scheme in listOf("smb", "ftp", "ftps", "webdav", "webdavs")) return
@@ -109,7 +106,6 @@ object RecentlyPlayedOps {
   }
 
   suspend fun hasRecentlyPlayed(): Boolean = withContext(Dispatchers.IO) {
-    if (!preferences.enableRecentlyPlayed.get()) return@withContext false
     getLastPlayed() != null
   }
   suspend fun getRecentlyPlayed(limit: Int = 50): List<RecentlyPlayedEntity> {

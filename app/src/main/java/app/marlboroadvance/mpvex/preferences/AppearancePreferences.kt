@@ -1,5 +1,6 @@
 package app.marlboroadvance.mpvex.preferences
 
+import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
@@ -24,12 +25,22 @@ import app.marlboroadvance.mpvex.ui.theme.DarkMode
 import app.marlboroadvance.mpvex.ui.theme.spacing
 import kotlinx.collections.immutable.ImmutableList
 
+enum class StartupTab(
+  val tabIndex: Int,
+  @StringRes val titleRes: Int,
+) {
+  Home(0, R.string.pref_appearance_startup_tab_home),
+  Library(1, R.string.pref_appearance_startup_tab_library),
+  Playlists(2, R.string.pref_appearance_startup_tab_playlists),
+}
+
 class AppearancePreferences(
   preferenceStore: PreferenceStore,
 ) {
   val darkMode = preferenceStore.getEnum("dark_mode", DarkMode.System)
   val appTheme = preferenceStore.getEnum("app_theme", AppTheme.Dynamic)
   val amoledMode = preferenceStore.getBoolean("amoled_mode", false)
+  val defaultStartupTab = preferenceStore.getEnum("default_startup_tab", StartupTab.Home)
   val unlimitedNameLines = preferenceStore.getBoolean("unlimited_name_lines", false)
   val hidePlayerButtonsBackground = preferenceStore.getBoolean("hide_player_buttons_background", false)
   val playerButtonCustomMode = preferenceStore.getEnum("player_button_custom_mode", PlayerButtonCustomMode.Default)
@@ -50,11 +61,10 @@ class AppearancePreferences(
   val playerButtonBorderColor = preferenceStore.getLong("player_button_border_color", 0L)
   val showUnplayedOldVideoLabel = preferenceStore.getBoolean("show_unplayed_old_video_label", true)
   val unplayedOldVideoDays = preferenceStore.getInt("unplayed_old_video_days", 7)
-  val showNetworkThumbnails = preferenceStore.getBoolean("show_network_thumbnails", false)
   val seekbarStyle = preferenceStore.getEnum("seekbar_style", SeekbarStyle.Thick)
   val playerSeekbarColor = preferenceStore.getLong("player_seekbar_color", 0L)
   val verticalSliderStyle = preferenceStore.getEnum("vertical_slider_style", VerticalSliderStyle.Classic)
-  val playerStatusOverlayEnabled = preferenceStore.getBoolean("player_status_overlay_enabled", true)
+  val playerStatusOverlayEnabled = preferenceStore.getBoolean("player_status_overlay_enabled", false)
   val playerStatusOverlayPosition =
     preferenceStore.getEnum("player_status_overlay_position", app.marlboroadvance.mpvex.ui.player.PlayerStatusOverlayPosition.Top)
   val playerStatusOverlayHorizontalInset = preferenceStore.getFloat("player_status_overlay_horizontal_inset", 0f)

@@ -37,6 +37,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -46,6 +47,7 @@ import app.marlboroadvance.mpvex.preferences.AppearancePreferences
 import app.marlboroadvance.mpvex.preferences.BrowserPreferences
 import app.marlboroadvance.mpvex.preferences.GesturePreferences
 import app.marlboroadvance.mpvex.preferences.MultiChoiceSegmentedButton
+import app.marlboroadvance.mpvex.preferences.StartupTab
 import app.marlboroadvance.mpvex.preferences.preference.collectAsState
 import app.marlboroadvance.mpvex.presentation.Screen
 import app.marlboroadvance.mpvex.ui.player.PlayerButtonCustomMode
@@ -76,6 +78,7 @@ object AppearancePreferencesScreen : Screen {
 
         val darkMode by preferences.darkMode.collectAsState()
         val appTheme by preferences.appTheme.collectAsState()
+        val startupTab by preferences.defaultStartupTab.collectAsState()
         var showPlayerThemeSheet by remember { mutableStateOf(false) }
 
         // Determine if we're in dark mode for theme preview
@@ -160,6 +163,35 @@ object AppearancePreferencesScreen : Screen {
                                 },
                                 enabled = darkMode != DarkMode.Light
                             )
+
+                            PreferenceDivider()
+
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(vertical = 8.dp)
+                                    .testTag("appearance_default_startup_tab_row"),
+                            ) {
+                                Text(
+                                    text = stringResource(id = R.string.pref_appearance_startup_tab_title),
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.Medium,
+                                    modifier = Modifier.padding(horizontal = 16.dp),
+                                )
+                                MultiChoiceSegmentedButton(
+                                    choices = StartupTab.entries.map { stringResource(it.titleRes) }.toImmutableList(),
+                                    selectedIndices = persistentListOf(StartupTab.entries.indexOf(startupTab)),
+                                    onClick = { preferences.defaultStartupTab.set(StartupTab.entries[it]) },
+                                )
+                                Text(
+                                    text = stringResource(id = R.string.pref_appearance_startup_tab_summary),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.outline,
+                                    maxLines = 1,
+                                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                                    modifier = Modifier.padding(horizontal = 16.dp),
+                                )
+                            }
                         }
                     }
 
@@ -374,25 +406,6 @@ object AppearancePreferencesScreen : Screen {
                                 summary = {
                                     Text(
                                         text = stringResource(id = R.string.pref_gesture_tap_thumbnail_to_select_summary),
-                                        color = MaterialTheme.colorScheme.outline,
-                                    )
-                                }
-                            )
-
-                            PreferenceDivider()
-
-                            val showNetworkThumbnails by preferences.showNetworkThumbnails.collectAsState()
-                            SwitchPreference(
-                                value = showNetworkThumbnails,
-                                onValueChange = { preferences.showNetworkThumbnails.set(it) },
-                                title = {
-                                    Text(
-                                        text = stringResource(id = R.string.pref_appearance_show_network_thumbnails_title),
-                                    )
-                                },
-                                summary = {
-                                    Text(
-                                        text = stringResource(id = R.string.pref_appearance_show_network_thumbnails_summary),
                                         color = MaterialTheme.colorScheme.outline,
                                     )
                                 }

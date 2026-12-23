@@ -188,6 +188,16 @@ class FileSystemBrowserViewModel(
       loadCurrentDirectory()
     }
   }
+
+  /**
+   * Lightweight playback progress refresh used when returning from playback.
+   * Does not clear caches or trigger MediaStore scans.
+   */
+  fun refreshPlaybackInfoOnly() {
+    val currentItems = _unsortedItems.value
+    if (currentItems.isEmpty()) return
+    loadPlaybackInfo(currentItems)
+  }
   
   /**
    * Trigger a media scan for the current directory
@@ -428,23 +438,28 @@ class FileSystemBrowserViewModel(
   private fun loadPlaybackInfo(items: List<FileSystemItem>) {
     viewModelScope.launch(Dispatchers.IO) {
       val videoFiles = items.filterIsInstance<FileSystemItem.VideoFile>()
+      if (videoFiles.isEmpty()) {
+        _videoFilesWithPlayback.value = emptyMap()
+        return@launch
+      }
+      val statesByTitle =
+        runCatching { playbackStateRepository.getAllPlaybackStates() }
+          .getOrDefault(emptyList())
+          .associateBy { it.mediaTitle }
       val playbackMap = mutableMapOf<Long, Float>()
-
-      Log.d(TAG, "Loading playback info for ${videoFiles.size} videos")
 
       videoFiles.forEach { videoFile ->
         val video = videoFile.video
-        val playbackState = playbackStateRepository.getVideoDataByTitle(video.displayName)
+        val playbackState = statesByTitle[video.displayName] ?: statesByTitle[video.title]
 
         if (playbackState != null && video.duration > 0) {
-          val durationSeconds = video.duration / 1000
-          val timeRemaining = playbackState.timeRemaining.toLong()
-          val watched = durationSeconds - timeRemaining
+          val durationSeconds = video.duration / 1000L
+          val timeRemaining = playbackState.timeRemaining.toLong().coerceIn(0L, durationSeconds)
+          val watched = (durationSeconds - timeRemaining).coerceAtLeast(playbackState.lastPosition.toLong())
           val progressValue = (watched.toFloat() / durationSeconds.toFloat()).coerceIn(0f, 1f)
+          val hasStarted = watched >= 5L || progressValue >= 0.01f
 
-          // Only show progress for videos that are 1-99% complete
-          // Similar to how media players show partial progress
-          if (progressValue in 0.01f..0.99f) {
+          if (hasStarted && progressValue < 0.99f && timeRemaining > 5L) {
             playbackMap[video.id] = progressValue
           }
         }

@@ -227,9 +227,7 @@ object PlaylistScreen : Screen {
               onCancelSelection = { selectionManager.clear() },
               isSingleSelection = selectionManager.isSingleSelection,
               onSearchClick = { isSearching = true },
-              onSettingsClick = {
-                backStack.add(app.marlboroadvance.mpvex.ui.preferences.PreferencesScreen)
-              },
+              onSettingsClick = null,
               onRenameClick = if (selectionManager.isSingleSelection) {
                 { showRenameDialog = true }
               } else null,

@@ -156,12 +156,12 @@ fun PermissionDeniedState(
             Text(
               text = if (isPlayStoreBuild) {
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                  "mpvEx requires \"Photos and Videos\" permission to access and play video files stored on your device."
+                  "AniX requires \"Photos and Videos\" permission to access and play video files stored on your device."
                 } else {
-                  "mpvEx requires \"Storage\" permission to access and play media files stored on your device."
+                  "AniX requires \"Storage\" permission to access and play media files stored on your device."
                 }
               } else {
-                "mpvEx requires \"All Files Access\" permission to discover media and subtitle files on your device due to security policy changes in Android 11 and later."
+                "AniX requires \"All Files Access\" permission to discover media and subtitle files on your device due to security policy changes in Android 11 and later."
               },
               style = MaterialTheme.typography.bodyLarge,
               color = MaterialTheme.colorScheme.onSurface,
@@ -265,7 +265,7 @@ fun PermissionDeniedState(
           if (isPlayStoreBuild) {
             // Play Store build explanation
             Text(
-              text = "mpvEx needs access to your video files to provide its core functionality as a media player.",
+              text = "AniX needs access to your video files to provide its core functionality as a media player.",
               style = MaterialTheme.typography.bodyMedium,
               color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -295,7 +295,7 @@ fun PermissionDeniedState(
           } else {
             // Standard build explanation
             Text(
-              text = "mpvEx has always required storage access because it is essential for the app to find all media and subtitle files on your device, including formats not natively supported by the system.",
+              text = "AniX has always required storage access because it is essential for the app to find all media and subtitle files on your device, including formats not natively supported by the system.",
               style = MaterialTheme.typography.bodyMedium,
               color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -314,7 +314,7 @@ fun PermissionDeniedState(
           }
 
           Text(
-            text = "mpvEx is an open-source project. You can review the source code and verify how permissions are used by visiting our GitHub repository:",
+            text = "AniX is an open-source project. You can review the source code and verify how permissions are used by visiting our GitHub repository:",
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
           )

@@ -240,12 +240,12 @@ data class VideoListScreen(
       selectionManager.clear()
     }
 
-    // Listen for lifecycle resume events and refresh videos when coming into focus
+    // Refresh playback progress badges immediately when returning from playback without rescanning storage
     DisposableEffect(lifecycleOwner) {
       val observer =
         LifecycleEventObserver { _, event ->
           if (event == Lifecycle.Event.ON_RESUME) {
-            viewModel.refresh()
+            viewModel.refreshPlaybackInfoOnly()
           }
         }
       lifecycleOwner.lifecycle.addObserver(observer)
@@ -660,6 +660,32 @@ private fun VideoListContent(
           initialFirstVisibleItemIndex = initialGridIndex,
           initialFirstVisibleItemScrollOffset = rememberedGridOffset.intValue
       )
+
+      var lastAutoScrolledKey by rememberSaveable { mutableStateOf<String?>(null) }
+      LaunchedEffect(autoScrollToLastPlayed, recentlyPlayedFilePath, videosWithInfo, mediaLayoutMode, isLoading) {
+        if (!autoScrollToLastPlayed) {
+          lastAutoScrolledKey = null
+          return@LaunchedEffect
+        }
+        if (isLoading || videosWithInfo.isEmpty()) return@LaunchedEffect
+        val normalizedTarget =
+          app.marlboroadvance.mpvex.ui.browser.base.BrowserAutoScroll.normalizeLocalPath(recentlyPlayedFilePath)
+            ?: return@LaunchedEffect
+        val targetIndex =
+          app.marlboroadvance.mpvex.ui.browser.base.BrowserAutoScroll.findVideoIndex(
+            videos = videosWithInfo.map { it.video },
+            recentlyPlayedFilePath = normalizedTarget,
+          )
+        val scrollKey = "${mediaLayoutMode.name}|$normalizedTarget"
+        if (targetIndex >= 0 && lastAutoScrolledKey != scrollKey) {
+          if (mediaLayoutMode == MediaLayoutMode.GRID) {
+            gridState.scrollToItem(targetIndex)
+          } else {
+            listState.scrollToItem(targetIndex)
+          }
+          lastAutoScrolledKey = scrollKey
+        }
+      }
       
       LaunchedEffect(listState.firstVisibleItemIndex, listState.firstVisibleItemScrollOffset) {
           rememberedListIndex.intValue = listState.firstVisibleItemIndex
@@ -741,7 +767,11 @@ private fun VideoListContent(
               key = { index -> "${videosWithInfo[index].video.id}_${videosWithInfo[index].video.path}" },
             ) { index ->
               val videoWithInfo = videosWithInfo[index]
-              val isRecentlyPlayed = recentlyPlayedFilePath?.let { videoWithInfo.video.path == it } ?: false
+              val isRecentlyPlayed =
+                app.marlboroadvance.mpvex.ui.browser.base.BrowserAutoScroll.isSameMediaPath(
+                  itemPath = videoWithInfo.video.path,
+                  recentlyPlayedFilePath = recentlyPlayedFilePath,
+                )
 
               VideoCard(
                 video = videoWithInfo.video,
@@ -793,7 +823,11 @@ private fun VideoListContent(
                 key = { index -> "${videosWithInfo[index].video.id}_${videosWithInfo[index].video.path}" },
               ) { index ->
                 val videoWithInfo = videosWithInfo[index]
-                val isRecentlyPlayed = recentlyPlayedFilePath?.let { videoWithInfo.video.path == it } ?: false
+                val isRecentlyPlayed =
+                  app.marlboroadvance.mpvex.ui.browser.base.BrowserAutoScroll.isSameMediaPath(
+                    itemPath = videoWithInfo.video.path,
+                    recentlyPlayedFilePath = recentlyPlayedFilePath,
+                  )
 
                 VideoCard(
                   video = videoWithInfo.video,

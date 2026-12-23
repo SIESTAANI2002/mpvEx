@@ -17,9 +17,9 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.PlaylistPlay
-import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Home
-import androidx.compose.material.icons.filled.Language
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.VideoLibrary
 import androidx.compose.material3.Icon
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
@@ -28,70 +28,59 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import app.marlboroadvance.mpvex.R
+import app.marlboroadvance.mpvex.preferences.AppearancePreferences
 import app.marlboroadvance.mpvex.presentation.Screen
 import app.marlboroadvance.mpvex.ui.browser.folderlist.FolderListScreen
-import app.marlboroadvance.mpvex.ui.browser.networkstreaming.NetworkStreamingScreen
 import app.marlboroadvance.mpvex.ui.browser.playlist.PlaylistScreen
-import app.marlboroadvance.mpvex.ui.browser.recentlyplayed.RecentlyPlayedScreen
-import app.marlboroadvance.mpvex.ui.browser.selection.SelectionManager
-import kotlinx.coroutines.delay
+import app.marlboroadvance.mpvex.ui.browser.smartlibrary.SmartLibraryScreen
+import app.marlboroadvance.mpvex.ui.preferences.PreferencesScreen
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.serialization.Serializable
+import org.koin.compose.koinInject
 
 @Serializable
 object MainScreen : Screen {
-  // Use a companion object to store state more persistently
+  // Store active tab in memory across configuration/navigation returns
   private var persistentSelectedTab: Int = 0
-  
-  // Shared state that can be updated by FileSystemBrowserScreen
-  @Volatile
-  private var isInSelectionModeShared: Boolean = false  // Controls FAB visibility
-  
-  @Volatile
-  private var shouldHideNavigationBar: Boolean = false  // Controls navigation bar visibility
-  
-  @Volatile
-  private var isBrowserBottomBarVisible: Boolean = false  // Tracks browser bottom bar visibility
-  
-  @Volatile
-  private var sharedVideoSelectionManager: Any? = null
-  
-  // Check if the selection contains only videos and update navigation bar visibility accordingly
+  private var hasAppliedStartupTab: Boolean = false
+
+  private val isInSelectionModeFlow = MutableStateFlow(false)
+  private val shouldHideNavigationBarFlow = MutableStateFlow(false)
+  private val sharedVideoSelectionManagerFlow = MutableStateFlow<Any?>(null)
+
   @Volatile
   private var onlyVideosSelected: Boolean = false
-  
-  // Track when permission denied screen is showing to hide FAB
+
   @Volatile
   private var isPermissionDenied: Boolean = false
-  
+
   /**
    * Update selection state and navigation bar visibility
-   * This method should be called whenever selection changes
    */
   fun updateSelectionState(
     isInSelectionMode: Boolean,
     isOnlyVideosSelected: Boolean,
-    selectionManager: Any?
+    selectionManager: Any?,
   ) {
-    this.isInSelectionModeShared = isInSelectionMode
-    this.onlyVideosSelected = isOnlyVideosSelected
-    this.sharedVideoSelectionManager = selectionManager
-    
-    // Only hide navigation bar when videos are selected AND in selection mode
-    // This fixes the issue where bottom bar disappears when only videos are selected
-    this.shouldHideNavigationBar = isInSelectionMode && isOnlyVideosSelected
+    onlyVideosSelected = isOnlyVideosSelected
+    isInSelectionModeFlow.value = isInSelectionMode
+    sharedVideoSelectionManagerFlow.value = selectionManager
+    shouldHideNavigationBarFlow.value = isInSelectionMode && isOnlyVideosSelected
   }
-  
+
   /**
    * Update permission state to control FAB visibility
    */
@@ -108,54 +97,30 @@ object MainScreen : Screen {
    * Update bottom navigation bar visibility based on floating bottom bar state
    */
   fun updateBottomBarVisibility(shouldShow: Boolean) {
-    // Hide bottom navigation when floating bottom bar is visible
-    this.shouldHideNavigationBar = !shouldShow
+    shouldHideNavigationBarFlow.value = !shouldShow
   }
 
   @Composable
   @SuppressLint("UnusedMaterial3ScaffoldPaddingParameter")
   override fun Content() {
+    val appearancePreferences = koinInject<AppearancePreferences>()
+
     var selectedTab by remember {
-      mutableIntStateOf(persistentSelectedTab)
-    }
-
-    val context = LocalContext.current
-    val density = LocalDensity.current
-
-    // Shared state (across the app)
-    val isInSelectionMode = remember { mutableStateOf(isInSelectionModeShared) }
-    val hideNavigationBar = remember { mutableStateOf(shouldHideNavigationBar) }
-    val videoSelectionManager = remember { mutableStateOf<SelectionManager<*, *>?>(sharedVideoSelectionManager as? SelectionManager<*, *>) }
-    
-    // Check for state changes to ensure UI updates
-    LaunchedEffect(Unit) {
-      while (true) {
-        // Update FAB visibility state
-        if (isInSelectionMode.value != isInSelectionModeShared) {
-          isInSelectionMode.value = isInSelectionModeShared
-          android.util.Log.d("MainScreen", "Selection mode changed to: $isInSelectionModeShared")
+      val initialTab = if (!hasAppliedStartupTab) {
+        hasAppliedStartupTab = true
+        appearancePreferences.defaultStartupTab.get().tabIndex.also {
+          persistentSelectedTab = it
         }
-        
-        // Update navigation bar visibility state - now considers if only videos are selected
-        if (hideNavigationBar.value != shouldHideNavigationBar) {
-          hideNavigationBar.value = shouldHideNavigationBar
-          android.util.Log.d("MainScreen", "Navigation bar visibility changed to: ${!shouldHideNavigationBar}, onlyVideosSelected: $onlyVideosSelected")
-        }
-        
-        // Update selection manager
-        val currentManager = sharedVideoSelectionManager as? SelectionManager<*, *>
-        if (videoSelectionManager.value != currentManager) {
-          videoSelectionManager.value = currentManager
-        }
-        
-        // Minimal delay for polling
-        delay(16) // Roughly matches a frame at 60fps for responsive updates
+      } else {
+        persistentSelectedTab
       }
+      mutableIntStateOf(initialTab)
     }
-    
-    // Update persistent state whenever tab changes
+
+    val density = LocalDensity.current
+    val hideNavigationBar by shouldHideNavigationBarFlow.collectAsState()
+
     LaunchedEffect(selectedTab) {
-      android.util.Log.d("MainScreen", "selectedTab changed to: $selectedTab (was ${persistentSelectedTab})")
       persistentSelectedTab = selectedTab
     }
 
@@ -165,7 +130,7 @@ object MainScreen : Screen {
       bottomBar = {
         // Animated bottom navigation bar with slide animations
         AnimatedVisibility(
-          visible = !hideNavigationBar.value,
+          visible = !hideNavigationBar,
           enter = slideInVertically(
             animationSpec = tween(durationMillis = 300),
             initialOffsetY = { fullHeight -> fullHeight }
@@ -190,25 +155,39 @@ object MainScreen : Screen {
               icon = { Icon(Icons.Filled.Home, contentDescription = "Home") },
               label = { Text("Home") },
               selected = selectedTab == 0,
-              onClick = { selectedTab = 0 }
+              onClick = { selectedTab = 0 },
+              modifier = Modifier.testTag("nav_tab_home"),
             )
             NavigationBarItem(
-              icon = { Icon(Icons.Filled.History, contentDescription = "Recently Played") },
-              label = { Text("Recent") },
+              icon = {
+                Icon(
+                  Icons.Filled.VideoLibrary,
+                  contentDescription = stringResource(R.string.smart_library_title),
+                )
+              },
+              label = { Text(stringResource(R.string.smart_library_tab_label)) },
               selected = selectedTab == 1,
-              onClick = { selectedTab = 1 }
+              onClick = { selectedTab = 1 },
+              modifier = Modifier.testTag("nav_tab_library"),
             )
             NavigationBarItem(
               icon = { Icon(Icons.AutoMirrored.Filled.PlaylistPlay, contentDescription = "Playlists") },
               label = { Text("Playlists") },
               selected = selectedTab == 2,
-              onClick = { selectedTab = 2 }
+              onClick = { selectedTab = 2 },
+              modifier = Modifier.testTag("nav_tab_playlists"),
             )
             NavigationBarItem(
-              icon = { Icon(Icons.Filled.Language, contentDescription = "Network") },
-              label = { Text("Network") },
+              icon = {
+                Icon(
+                  Icons.Filled.Settings,
+                  contentDescription = stringResource(R.string.settings),
+                )
+              },
+              label = { Text(stringResource(R.string.settings)) },
               selected = selectedTab == 3,
-              onClick = { selectedTab = 3 }
+              onClick = { selectedTab = 3 },
+              modifier = Modifier.testTag("nav_tab_settings"),
             )
           }
         }
@@ -284,9 +263,9 @@ object MainScreen : Screen {
           ) {
             when (targetTab) {
               0 -> FolderListScreen.Content()
-              1 -> RecentlyPlayedScreen.Content()
+              1 -> SmartLibraryScreen.Content()
               2 -> PlaylistScreen.Content()
-              3 -> NetworkStreamingScreen.Content()
+              3 -> PreferencesScreen.RootTabContent()
             }
           }
         }

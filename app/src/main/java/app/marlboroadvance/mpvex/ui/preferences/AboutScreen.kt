@@ -49,10 +49,8 @@ import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
@@ -63,6 +61,7 @@ import app.marlboroadvance.mpvex.R
 import app.marlboroadvance.mpvex.presentation.Screen
 import app.marlboroadvance.mpvex.presentation.crash.CrashActivity.Companion.collectDeviceInfo
 import app.marlboroadvance.mpvex.ui.utils.LocalBackStack
+import app.marlboroadvance.mpvex.utils.clipboard.SafeClipboard
 import app.marlboroadvance.mpvex.utils.update.UpdateViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.serialization.Serializable
@@ -75,7 +74,6 @@ object AboutScreen : Screen {
   override fun Content() {
     val context = LocalContext.current
     val backstack = LocalBackStack.current
-    val clipboardManager = LocalClipboardManager.current
     val packageManager: PackageManager = context.packageManager
     val packageInfo = packageManager.getPackageInfo(context.packageName, 0)
     val versionName = packageInfo.versionName?.substringBefore('-') ?: packageInfo.versionName ?: BuildConfig.VERSION_NAME
@@ -193,7 +191,7 @@ object AboutScreen : Screen {
 
                 Column(modifier = Modifier.weight(1f)) {
                   Text(
-                    text = "mpvExtended",
+                    text = "AniX Player",
                     style = MaterialTheme.typography.headlineMedium,
                     fontWeight = FontWeight.Bold,
                     color = cs.onPrimaryContainer,
@@ -270,7 +268,12 @@ object AboutScreen : Screen {
                   Modifier
                     .fillMaxWidth()
                     .clickable {
-                      clipboardManager.setText(AnnotatedString(collectDeviceInfo()))
+                      SafeClipboard.copyText(
+                        context = context,
+                        label = "Device Info",
+                        text = collectDeviceInfo(),
+                        toastMessage = "Device info copied",
+                      )
                     },
               ) {
                 Row(
@@ -450,8 +453,11 @@ object AboutScreen : Screen {
             modifier = Modifier
               .fillMaxWidth()
               .clickable {
-                clipboardManager.setText(
-                  AnnotatedString(context.getString(R.string.pref_about_donate_upi_id)),
+                SafeClipboard.copyText(
+                  context = context,
+                  label = "UPI ID",
+                  text = context.getString(R.string.pref_about_donate_upi_id),
+                  toastMessage = "UPI ID copied",
                 )
               }
               .padding(16.dp),

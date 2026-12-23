@@ -36,6 +36,173 @@ object VideoScanUtils {
     )
     
     /**
+     * Get all videos across device storage in a single MediaStore query (plus external volumes fallback).
+     * Dramatically faster than querying MediaStore separately per folder.
+     */
+    suspend fun getAllMediaStoreVideosFast(
+        context: Context,
+        blacklistedFolders: Set<String> = emptySet(),
+    ): List<Video> = withContext(Dispatchers.IO) {
+        val videosMap = LinkedHashMap<String, Video>(256)
+        val seenPaths = HashSet<String>(256)
+
+        val projection = arrayOf(
+            MediaStore.Video.Media._ID,
+            MediaStore.Video.Media.DISPLAY_NAME,
+            MediaStore.Video.Media.DATA,
+            MediaStore.Video.Media.SIZE,
+            MediaStore.Video.Media.DURATION,
+            MediaStore.Video.Media.DATE_MODIFIED,
+            MediaStore.Video.Media.DATE_ADDED,
+            MediaStore.Video.Media.MIME_TYPE,
+            MediaStore.Video.Media.WIDTH,
+            MediaStore.Video.Media.HEIGHT
+        )
+
+        try {
+            context.contentResolver.query(
+                MediaStore.Video.Media.EXTERNAL_CONTENT_URI,
+                projection,
+                null,
+                null,
+                null
+            )?.use { cursor ->
+                val idColumn = cursor.getColumnIndexOrThrow(MediaStore.Video.Media._ID)
+                val nameColumn = cursor.getColumnIndexOrThrow(MediaStore.Video.Media.DISPLAY_NAME)
+                val dataColumn = cursor.getColumnIndexOrThrow(MediaStore.Video.Media.DATA)
+                val sizeColumn = cursor.getColumnIndexOrThrow(MediaStore.Video.Media.SIZE)
+                val durationColumn = cursor.getColumnIndexOrThrow(MediaStore.Video.Media.DURATION)
+                val dateModifiedColumn = cursor.getColumnIndexOrThrow(MediaStore.Video.Media.DATE_MODIFIED)
+                val dateAddedColumn = cursor.getColumnIndexOrThrow(MediaStore.Video.Media.DATE_ADDED)
+                val mimeTypeColumn = cursor.getColumnIndexOrThrow(MediaStore.Video.Media.MIME_TYPE)
+                val widthColumn = cursor.getColumnIndexOrThrow(MediaStore.Video.Media.WIDTH)
+                val heightColumn = cursor.getColumnIndexOrThrow(MediaStore.Video.Media.HEIGHT)
+
+                while (cursor.moveToNext()) {
+                    val path = cursor.getString(dataColumn) ?: continue
+                    if (path.isBlank() || !seenPaths.add(path)) continue
+                    val file = File(path)
+                    val folderPath = file.parent ?: continue
+                    if (folderPath in blacklistedFolders) continue
+                    if (!file.exists()) continue
+
+                    val id = cursor.getLong(idColumn)
+                    val displayName = cursor.getString(nameColumn) ?: file.name
+                    val title = file.nameWithoutExtension
+                    val size = cursor.getLong(sizeColumn)
+                    val duration = cursor.getLong(durationColumn)
+                    val dateModified = cursor.getLong(dateModifiedColumn)
+                    val dateAdded = cursor.getLong(dateAddedColumn)
+                    val mimeType = cursor.getString(mimeTypeColumn) ?: "video/*"
+                    val width = cursor.getInt(widthColumn)
+                    val height = cursor.getInt(heightColumn)
+
+                    val uri = Uri.withAppendedPath(
+                        MediaStore.Video.Media.EXTERNAL_CONTENT_URI,
+                        id.toString()
+                    )
+
+                    videosMap[path] = Video(
+                        id = id,
+                        title = title,
+                        displayName = displayName,
+                        path = path,
+                        uri = uri,
+                        duration = duration,
+                        durationFormatted = formatDuration(duration),
+                        size = size,
+                        sizeFormatted = formatFileSize(size),
+                        dateModified = dateModified,
+                        dateAdded = dateAdded,
+                        mimeType = mimeType,
+                        bucketId = folderPath,
+                        bucketDisplayName = File(folderPath).name,
+                        width = width,
+                        height = height,
+                        fps = 0f,
+                        resolution = formatResolution(width, height),
+                        hasEmbeddedSubtitles = false,
+                        subtitleCodec = ""
+                    )
+                }
+            }
+        } catch (e: Exception) {
+            Log.e(TAG, "Fast MediaStore scan error", e)
+        }
+
+        // Fallback scan only for external volumes (USB OTG, SD cards) not already covered by MediaStore
+        try {
+            val externalVolumes = StorageVolumeUtils.getExternalStorageVolumes(context)
+            for (volume in externalVolumes) {
+                val volumePath = StorageVolumeUtils.getVolumePath(volume) ?: continue
+                val volumeDir = File(volumePath)
+                if (!volumeDir.exists() || !volumeDir.canRead()) continue
+                scanExternalDirectoryRecursiveFast(context, volumeDir, blacklistedFolders, videosMap, maxDepth = 16)
+            }
+        } catch (e: Exception) {
+            Log.e(TAG, "Fast external volume scan error", e)
+        }
+
+        videosMap.values.toList()
+    }
+
+    private fun scanExternalDirectoryRecursiveFast(
+        context: Context,
+        directory: File,
+        blacklistedFolders: Set<String>,
+        videosMap: MutableMap<String, Video>,
+        maxDepth: Int,
+        currentDepth: Int = 0,
+    ) {
+        if (currentDepth >= maxDepth) return
+        val dirPath = directory.absolutePath
+        if (dirPath in blacklistedFolders) return
+        if (!directory.isDirectory || !directory.canRead()) return
+
+        val files = directory.listFiles() ?: return
+        for (file in files) {
+            try {
+                if (file.isDirectory) {
+                    if (!FileFilterUtils.shouldSkipFolder(file)) {
+                        scanExternalDirectoryRecursiveFast(context, file, blacklistedFolders, videosMap, maxDepth, currentDepth + 1)
+                    }
+                } else if (file.isFile) {
+                    val extension = file.extension.lowercase(Locale.getDefault())
+                    if (!FileTypeUtils.VIDEO_EXTENSIONS.contains(extension)) continue
+                    val path = file.absolutePath
+                    if (videosMap.containsKey(path)) continue
+                    val metadata = extractVideoMetadata(context, file)
+                    val dateModified = file.lastModified() / 1000
+                    videosMap[path] = Video(
+                        id = path.hashCode().toLong(),
+                        title = file.nameWithoutExtension,
+                        displayName = file.name,
+                        path = path,
+                        uri = Uri.fromFile(file),
+                        duration = metadata.duration,
+                        durationFormatted = formatDuration(metadata.duration),
+                        size = file.length(),
+                        sizeFormatted = formatFileSize(file.length()),
+                        dateModified = dateModified,
+                        dateAdded = dateModified,
+                        mimeType = metadata.mimeType,
+                        bucketId = dirPath,
+                        bucketDisplayName = directory.name,
+                        width = metadata.width,
+                        height = metadata.height,
+                        fps = 0f,
+                        resolution = formatResolution(metadata.width, metadata.height),
+                        hasEmbeddedSubtitles = false,
+                        subtitleCodec = ""
+                    )
+                }
+            } catch (_: SecurityException) {
+                continue
+            }
+        }
+    }
+
+    /**
      * Get all videos in a specific folder
      * MediaStore first, filesystem fallback for external devices
      */

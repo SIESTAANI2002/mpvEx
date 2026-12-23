@@ -19,6 +19,8 @@ import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.FileOutputStream
@@ -29,13 +31,10 @@ import kotlin.math.max
 class ThumbnailRepository(
   private val context: Context,
 ) {
-  private val appearancePreferences by lazy { 
-    org.koin.java.KoinJavaComponent.get<app.marlboroadvance.mpvex.preferences.AppearancePreferences>(
-      app.marlboroadvance.mpvex.preferences.AppearancePreferences::class.java
-    ) 
-  }
   private val diskCacheDimension = 1024
-  private val diskJpegQuality = 100
+  private val diskJpegQuality = 90
+  private val diskDecodeSemaphore = Semaphore(permits = 4)
+  private val generationSemaphore = Semaphore(permits = 2)
   private val memoryCache: LruCache<String, Bitmap>
   private val diskDir: File = File(context.filesDir, "thumbnails").apply { mkdirs() }
   private val ongoingOperations = ConcurrentHashMap<String, Deferred<Bitmap?>>()
@@ -78,11 +77,11 @@ class ThumbnailRepository(
     heightPx: Int,
   ): Bitmap? =
     withContext(Dispatchers.IO) {
-      val key = thumbnailKey(video, widthPx, heightPx)
-
-      if (isNetworkUrl(video.path) && !appearancePreferences.showNetworkThumbnails.get()) {
+      if (isNetworkUrl(video.path)) {
         return@withContext null
       }
+
+      val key = thumbnailKey(video, widthPx, heightPx)
 
       memoryCache.get(key)?.let { return@withContext it }
 
@@ -93,44 +92,43 @@ class ThumbnailRepository(
       val deferred =
         async {
           try {
-            loadFromDisk(video)?.let { thumbnail ->
+            loadFromDisk(video, widthPx, heightPx)?.let { thumbnail ->
               memoryCache.put(key, thumbnail)
               _thumbnailReadyKeys.tryEmit(key)
               return@async thumbnail
             }
 
-            if (isNetworkUrl(video.path) && !appearancePreferences.showNetworkThumbnails.get()) {
-              return@async null
-            }
+            // Limit heavy native/MediaStore frame extraction concurrency so fast grid flings stay 120fps
+            val generated = generationSemaphore.withPermit {
+              loadFromDisk(video, widthPx, heightPx)?.let { diskHit ->
+                return@withPermit diskHit to false
+              }
 
-            // Check if this video should use MediaStore
-            val videoKey = videoBaseKey(video)
-            val thumbnail = if (useMediaStoreForVideo.containsKey(videoKey)) {
-              // Use MediaStore for this video
-              android.util.Log.d("ThumbnailRepository", "Using MediaStore for ${video.displayName}")
-              generateWithMediaStore(video, diskCacheDimension)
-            } else {
-              // Try FastThumbnails first
-              val fastResult = generateWithFastThumbnails(video, diskCacheDimension)
-              if (fastResult == null) {
-                // FastThumbnails failed, mark for MediaStore and try it
-                android.util.Log.w("ThumbnailRepository", "FastThumbnails failed for ${video.displayName}, falling back to MediaStore")
-                useMediaStoreForVideo[videoKey] = true
+              val videoKey = videoBaseKey(video)
+              val extracted = if (useMediaStoreForVideo.containsKey(videoKey)) {
                 generateWithMediaStore(video, diskCacheDimension)
               } else {
-                fastResult
+                val fastResult = generateWithFastThumbnails(video, diskCacheDimension)
+                if (fastResult == null) {
+                  useMediaStoreForVideo[videoKey] = true
+                  generateWithMediaStore(video, diskCacheDimension)
+                } else {
+                  fastResult
+                }
               }
+              extracted to true
             }
 
-            if (thumbnail == null) {
-              return@async null
+            val rawThumbnail = generated.first ?: return@async null
+            if (generated.second) {
+              writeToDisk(video, rawThumbnail)
             }
 
-            memoryCache.put(key, thumbnail)
+            val cacheBitmap = scaleDownIfNeeded(rawThumbnail, widthPx, heightPx)
+            memoryCache.put(key, cacheBitmap)
             _thumbnailReadyKeys.tryEmit(key)
-            writeToDisk(video, thumbnail)
 
-            thumbnail
+            cacheBitmap
           } finally {
             ongoingOperations.remove(key)
           }
@@ -157,13 +155,13 @@ class ThumbnailRepository(
     heightPx: Int,
   ): Bitmap? =
     withContext(Dispatchers.IO) {
-      if (isNetworkUrl(video.path) && !appearancePreferences.showNetworkThumbnails.get()) {
+      if (isNetworkUrl(video.path)) {
         return@withContext null
       }
       
       val key = thumbnailKey(video, widthPx, heightPx)
       synchronized(memoryCache) { memoryCache.get(key) }?.let { return@withContext it }
-      loadFromDisk(video)?.let { thumbnail ->
+      loadFromDisk(video, widthPx, heightPx)?.let { thumbnail ->
         synchronized(memoryCache) { memoryCache.put(key, thumbnail) }
         return@withContext thumbnail
       }
@@ -175,7 +173,7 @@ class ThumbnailRepository(
     widthPx: Int,
     heightPx: Int,
   ): Bitmap? {
-    if (isNetworkUrl(video.path) && !appearancePreferences.showNetworkThumbnails.get()) {
+    if (isNetworkUrl(video.path)) {
       return null
     }
     
@@ -207,11 +205,7 @@ class ThumbnailRepository(
     widthPx: Int,
     heightPx: Int,
   ) {
-    val filteredVideos = if (appearancePreferences.showNetworkThumbnails.get()) {
-      videos
-    } else {
-      videos.filterNot { isNetworkUrl(it.path) }
-    }
+    val filteredVideos = videos.filterNot { isNetworkUrl(it.path) }
     
     if (filteredVideos.isEmpty()) return
     
@@ -283,16 +277,54 @@ class ThumbnailRepository(
     }
   }
 
-  private fun loadFromDisk(video: Video): Bitmap? {
+  private suspend fun loadFromDisk(
+    video: Video,
+    targetWidthPx: Int,
+    targetHeightPx: Int,
+  ): Bitmap? {
     val diskFile = File(diskDir, keyToFileName(diskKey(video)))
     if (!diskFile.exists()) return null
-    return runCatching {
-      val options =
-        BitmapFactory.Options().apply {
-          inPreferredConfig = Bitmap.Config.ARGB_8888
+    return diskDecodeSemaphore.withPermit {
+      runCatching {
+        val reqWidth = targetWidthPx.coerceIn(120, diskCacheDimension)
+        val reqHeight = targetHeightPx.coerceIn(120, diskCacheDimension)
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeFile(diskFile.absolutePath, bounds)
+
+        var sampleSize = 1
+        if (bounds.outWidth > 0 && bounds.outHeight > 0) {
+          val halfW = bounds.outWidth / 2
+          val halfH = bounds.outHeight / 2
+          while ((halfW / sampleSize) >= reqWidth && (halfH / sampleSize) >= reqHeight) {
+            sampleSize *= 2
+          }
         }
-      BitmapFactory.decodeFile(diskFile.absolutePath, options)
-    }.getOrNull()
+
+        val decodeOptions = BitmapFactory.Options().apply {
+          inSampleSize = sampleSize
+          inPreferredConfig = Bitmap.Config.RGB_565
+        }
+        BitmapFactory.decodeFile(diskFile.absolutePath, decodeOptions)
+      }.getOrNull()
+    }
+  }
+
+  private fun scaleDownIfNeeded(
+    bitmap: Bitmap,
+    targetWidthPx: Int,
+    targetHeightPx: Int,
+  ): Bitmap {
+    val maxTarget = max(targetWidthPx, targetHeightPx).coerceIn(160, diskCacheDimension)
+    val maxCurrent = max(bitmap.width, bitmap.height)
+    if (maxCurrent <= (maxTarget * 1.4f).toInt()) {
+      return bitmap
+    }
+    val scale = maxTarget.toFloat() / maxCurrent.toFloat()
+    val newW = (bitmap.width * scale).toInt().coerceAtLeast(1)
+    val newH = (bitmap.height * scale).toInt().coerceAtLeast(1)
+    return runCatching {
+      Bitmap.createScaledBitmap(bitmap, newW, newH, true)
+    }.getOrDefault(bitmap)
   }
 
   private fun writeToDisk(video: Video, bitmap: Bitmap) {

@@ -291,14 +291,14 @@ class PlayerCustomizationFeaturesTest {
     assertFalse(prefs.portraitBottomControls.get().contains("THEME_CUSTOMIZER"))
     assertEquals(AppearancePreferences.NEW_PORTRAIT_BOTTOM_CONTROLS_DEFAULT, prefs.portraitBottomControls.get())
 
-    assertTrue(prefs.playerStatusOverlayEnabled.get())
+    assertFalse(prefs.playerStatusOverlayEnabled.get())
     assertEquals(PlayerStatusOverlayPosition.Top, prefs.playerStatusOverlayPosition.get())
     assertEquals(0f, prefs.playerStatusOverlayHorizontalInset.get(), 0.001f)
     assertEquals(0f, prefs.playerStatusOverlayVerticalOffset.get(), 0.001f)
     assertEquals(1.0f, prefs.playerStatusOverlayTextAlpha.get(), 0.001f)
     assertEquals(0L, prefs.playerStatusOverlayTextColor.get())
 
-    prefs.playerStatusOverlayEnabled.set(false)
+    prefs.playerStatusOverlayEnabled.set(true)
     prefs.playerStatusOverlayPosition.set(PlayerStatusOverlayPosition.Bottom)
     prefs.playerStatusOverlayHorizontalInset.set(0.22f)
     prefs.playerStatusOverlayVerticalOffset.set(0.35f)
@@ -308,7 +308,7 @@ class PlayerCustomizationFeaturesTest {
 
     prefs.resetButtonStyle()
 
-    assertTrue(prefs.playerStatusOverlayEnabled.get())
+    assertFalse(prefs.playerStatusOverlayEnabled.get())
     assertEquals(PlayerStatusOverlayPosition.Top, prefs.playerStatusOverlayPosition.get())
     assertEquals(0f, prefs.playerStatusOverlayHorizontalInset.get(), 0.001f)
     assertEquals(0f, prefs.playerStatusOverlayVerticalOffset.get(), 0.001f)

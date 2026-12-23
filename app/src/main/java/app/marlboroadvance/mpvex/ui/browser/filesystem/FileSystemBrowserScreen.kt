@@ -180,6 +180,8 @@ fun FileSystemBrowserScreen(path: String? = null) {
   val playlistMode by playerPreferences.playlistMode.collectAsState()
   val itemsWereDeletedOrMoved by viewModel.itemsWereDeletedOrMoved.collectAsState()
   val showSubtitleIndicator by browserPreferences.showSubtitleIndicator.collectAsState()
+  val recentlyPlayedFilePath by viewModel.recentlyPlayedFilePath.collectAsState()
+  val autoScrollToLastPlayed by browserPreferences.autoScrollToLastPlayed.collectAsState()
 
   // Use standalone local states instead of CompositionLocal to avoid scroll issues with predictive back gesture
   val listState = remember { LazyListState() }
@@ -363,11 +365,11 @@ fun FileSystemBrowserScreen(path: String? = null) {
     }
   }
 
-  // Listen for lifecycle resume events
+  // Refresh playback progress badges when returning from playback without rescanning storage
   DisposableEffect(lifecycleOwner) {
     val observer = LifecycleEventObserver { _, event ->
       if (event == Lifecycle.Event.ON_RESUME) {
-        viewModel.refresh()
+        viewModel.refreshPlaybackInfoOnly()
       }
     }
     lifecycleOwner.lifecycle.addObserver(observer)
@@ -800,6 +802,8 @@ fun FileSystemBrowserScreen(path: String? = null) {
                 listState = listState,
                 items = items,
                 videoFilesWithPlayback = videoFilesWithPlayback,
+                recentlyPlayedFilePath = recentlyPlayedFilePath,
+                autoScrollToLastPlayed = autoScrollToLastPlayed,
                 isLoading = isLoading && items.isEmpty(),
                 isRefreshing = isRefreshing,
                 error = error,
@@ -1144,6 +1148,8 @@ private fun FileSystemBrowserContent(
   listState: LazyListState,
   items: List<FileSystemItem>,
   videoFilesWithPlayback: Map<Long, Float>,
+  recentlyPlayedFilePath: String?,
+  autoScrollToLastPlayed: Boolean,
   isLoading: Boolean,
   isRefreshing: androidx.compose.runtime.MutableState<Boolean>,
   error: String?,
@@ -1198,6 +1204,30 @@ private fun FileSystemBrowserContent(
         widthPx = thumbWidthPx,
         heightPx = thumbHeightPx,
       )
+    }
+  }
+
+  val hasBreadcrumbs = !isAtRoot && breadcrumbs.isNotEmpty()
+  var lastAutoScrolledKey by rememberSaveable(folderId) { mutableStateOf<String?>(null) }
+  LaunchedEffect(autoScrollToLastPlayed, recentlyPlayedFilePath, items, isLoading, error, hasBreadcrumbs, folderId) {
+    if (!autoScrollToLastPlayed) {
+      lastAutoScrolledKey = null
+      return@LaunchedEffect
+    }
+    if (isLoading || error != null || items.isEmpty()) return@LaunchedEffect
+    val normalizedTarget =
+      app.marlboroadvance.mpvex.ui.browser.base.BrowserAutoScroll.normalizeLocalPath(recentlyPlayedFilePath)
+        ?: return@LaunchedEffect
+    val targetIndex =
+      app.marlboroadvance.mpvex.ui.browser.base.BrowserAutoScroll.findFileSystemIndex(
+        items = items,
+        hasBreadcrumbs = hasBreadcrumbs,
+        recentlyPlayedFilePath = normalizedTarget,
+      )
+    val scrollKey = "$folderId|$normalizedTarget"
+    if (targetIndex >= 0 && lastAutoScrolledKey != scrollKey) {
+      listState.scrollToItem(targetIndex)
+      lastAutoScrolledKey = scrollKey
     }
   }
 
@@ -1306,7 +1336,15 @@ private fun FileSystemBrowserContent(
               FolderCard(
                 folder = folderModel,
                 isSelected = folderSelectionManager.isSelected(folder),
-                isRecentlyPlayed = false,
+                isRecentlyPlayed =
+                  app.marlboroadvance.mpvex.ui.browser.base.BrowserAutoScroll.isDirectChildOfFolder(
+                    folderPath = folder.path,
+                    recentlyPlayedFilePath = recentlyPlayedFilePath,
+                  ) ||
+                    app.marlboroadvance.mpvex.ui.browser.base.BrowserAutoScroll.isInsideTreeFolder(
+                      folderPath = folder.path,
+                      recentlyPlayedFilePath = recentlyPlayedFilePath,
+                    ),
                 onClick = { onFolderClick(folder) },
                 onLongClick = { onFolderLongClick(folder) },
                 onThumbClick = if (tapThumbnailToSelect) {
@@ -1326,7 +1364,11 @@ private fun FileSystemBrowserContent(
               VideoCard(
                 video = videoFile.video,
                 progressPercentage = videoFilesWithPlayback[videoFile.video.id],
-                isRecentlyPlayed = false,
+                isRecentlyPlayed =
+                  app.marlboroadvance.mpvex.ui.browser.base.BrowserAutoScroll.isSameMediaPath(
+                    itemPath = videoFile.video.path,
+                    recentlyPlayedFilePath = recentlyPlayedFilePath,
+                  ),
                 isSelected = videoSelectionManager.isSelected(videoFile.video),
                 onClick = { onVideoClick(videoFile.video) },
                 onLongClick = { onVideoLongClick(videoFile.video) },

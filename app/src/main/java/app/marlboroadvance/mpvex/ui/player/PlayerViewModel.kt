@@ -235,9 +235,19 @@ class PlayerViewModel(
   val selectedDecoder: StateFlow<Decoder> = _selectedDecoder.asStateFlow()
   private val _sdrHdrBoostEnabled = MutableStateFlow(decoderPreferences.boostSdrToHdr.get())
   val sdrHdrBoostEnabled: StateFlow<Boolean> = _sdrHdrBoostEnabled.asStateFlow()
+  private val _isVideoPreparing = MutableStateFlow(true)
+  val isVideoPreparing: StateFlow<Boolean> = _isVideoPreparing.asStateFlow()
   private var appliedSdrHdrBoost: Boolean? = null
   @Volatile
   private var isMpvActive: Boolean = true
+
+  fun markVideoPreparing() {
+    _isVideoPreparing.value = true
+  }
+
+  fun markVideoFirstFrameReady() {
+    _isVideoPreparing.value = false
+  }
 
   fun attachHost(newHost: PlayerHost) {
     host = newHost

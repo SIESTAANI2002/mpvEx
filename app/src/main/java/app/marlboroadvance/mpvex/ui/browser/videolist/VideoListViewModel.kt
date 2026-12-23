@@ -20,8 +20,8 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import org.koin.core.component.KoinComponent
@@ -63,22 +63,23 @@ class VideoListViewModel(
   val videosWereDeletedOrMoved: StateFlow<Boolean> = _videosWereDeletedOrMoved.asStateFlow()
 
   val lastPlayedInFolderPath: StateFlow<String?> =
-    recentlyPlayedRepository
-      .observeRecentlyPlayed(limit = 100)
-      .map { recentlyPlayedList ->
-        val folderPath = _videos.value.firstOrNull()?.path?.let { File(it).parent }
-        if (folderPath != null) {
-          recentlyPlayedList.firstOrNull { entity ->
-            try {
-              File(entity.filePath).parent == folderPath
-            } catch (_: Exception) {
-              false
-            }
-          }?.filePath
-        } else {
-          null
-        }
+    combine(
+      recentlyPlayedRepository.observeRecentlyPlayed(limit = 100),
+      _videos,
+    ) { recentlyPlayedList, videos ->
+      val folderPath = videos.firstOrNull()?.path?.let { File(it).parent }
+      if (folderPath != null) {
+        recentlyPlayedList.firstOrNull { entity ->
+          try {
+            File(entity.filePath).parent == folderPath
+          } catch (_: Exception) {
+            false
+          }
+        }?.filePath
+      } else {
+        null
       }
+    }
       .distinctUntilChanged()
       .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
 
@@ -117,6 +118,22 @@ class VideoListViewModel(
     viewModelScope.launch(Dispatchers.IO) {
       delay(1500) // Give MediaStore time to index
       loadVideos()
+    }
+  }
+
+  /**
+   * Lightweight playback progress refresh used when returning from Video playback.
+   * Does not clear caches or trigger MediaStore scans.
+   */
+  fun refreshPlaybackInfoOnly() {
+    val currentVideos = _videos.value
+    if (currentVideos.isEmpty()) return
+    viewModelScope.launch(Dispatchers.IO) {
+      runCatching {
+        loadPlaybackInfo(currentVideos)
+      }.onFailure { e ->
+        Log.e(tag, "Error refreshing playback info for bucket $bucketId", e)
+      }
     }
   }
 
@@ -199,39 +216,40 @@ class VideoListViewModel(
   }
 
   private suspend fun loadPlaybackInfo(videos: List<Video>) {
+    val statesByTitle =
+      runCatching { playbackStateRepository.getAllPlaybackStates() }
+        .getOrDefault(emptyList())
+        .associateBy { it.mediaTitle }
+    val watchedThreshold = browserPreferences.watchedThreshold.get()
+
     val videosWithInfo =
       videos.map { video ->
-        val playbackState = playbackStateRepository.getVideoDataByTitle(video.displayName)
-        val watchedThreshold = browserPreferences.watchedThreshold.get()
+        val playbackState = statesByTitle[video.displayName] ?: statesByTitle[video.title]
 
         // Calculate watch progress (0.0 to 1.0)
         val progress = if (playbackState != null && video.duration > 0) {
-          // Duration is in milliseconds, convert to seconds
-          val durationSeconds = video.duration / 1000
-          val timeRemaining = playbackState.timeRemaining.toLong()
-          val watched = durationSeconds - timeRemaining
+          val durationSeconds = video.duration / 1000L
+          val timeRemaining = playbackState.timeRemaining.toLong().coerceIn(0L, durationSeconds)
+          val watched = (durationSeconds - timeRemaining).coerceAtLeast(playbackState.lastPosition.toLong())
           val progressValue = (watched.toFloat() / durationSeconds.toFloat()).coerceIn(0f, 1f)
+          val hasStarted = watched >= 5L || progressValue >= 0.01f
 
-          // Only show progress for videos that are 1-99% complete
-          if (progressValue in 0.01f..0.99f) progressValue else null
+          if (hasStarted && progressValue < 0.99f && timeRemaining > 5L) progressValue else null
         } else {
           null
         }
 
-        // Check if video is old and unplayed
-        // Video is old if it's been more than threshold days since it was added/modified
-        // Video is unplayed if there's no playback state record
         val isOldAndUnplayed = playbackState == null
 
         val isWatched = if (playbackState != null && video.duration > 0) {
-           val durationSeconds = video.duration / 1000
-           val timeRemaining = playbackState.timeRemaining.toLong()
-           val watched = durationSeconds - timeRemaining
-           val progressValue = (watched.toFloat() / durationSeconds.toFloat()).coerceIn(0f, 1f)
-           val calculatedWatched = progressValue >= (watchedThreshold / 100f)
-           playbackState.hasBeenWatched || calculatedWatched
+          val durationSeconds = video.duration / 1000L
+          val timeRemaining = playbackState.timeRemaining.toLong().coerceIn(0L, durationSeconds)
+          val watched = (durationSeconds - timeRemaining).coerceAtLeast(playbackState.lastPosition.toLong())
+          val progressValue = (watched.toFloat() / durationSeconds.toFloat()).coerceIn(0f, 1f)
+          val calculatedWatched = progressValue >= (watchedThreshold / 100f)
+          playbackState.hasBeenWatched || calculatedWatched
         } else {
-           false
+          false
         }
 
         VideoWithPlaybackInfo(

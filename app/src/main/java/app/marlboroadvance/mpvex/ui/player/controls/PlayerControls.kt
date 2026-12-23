@@ -124,6 +124,7 @@ import app.marlboroadvance.mpvex.ui.player.controls.components.VolumeSlider
 import app.marlboroadvance.mpvex.ui.player.controls.components.playerButtonNeonGlow
 import app.marlboroadvance.mpvex.ui.player.controls.components.rememberPlayerButtonStyle
 import app.marlboroadvance.mpvex.ui.player.controls.components.resolveFloatingQuickDockTopMarginDp
+import app.marlboroadvance.mpvex.ui.player.controls.components.resolvePortraitPopupTopMarginDp
 import app.marlboroadvance.mpvex.ui.player.controls.components.sheets.toFixed
 import app.marlboroadvance.mpvex.ui.theme.controlColor
 import app.marlboroadvance.mpvex.ui.theme.playerRippleConfiguration
@@ -329,6 +330,7 @@ fun PlayerControls(
         val (bottomRightControls, bottomLeftControls) = createRefs()
         val floatingQuickDock = createRef()
         val playerPauseButton = createRef()
+        val loadingIndicator = createRef()
         val seekbar = createRef()
         val (playerUpdates) = createRefs()
 
@@ -468,22 +470,33 @@ fun PlayerControls(
           viewModel.playerUpdate.update { PlayerUpdates.None }
         }
 
+        val statusBarTopDp =
+          if (showSystemStatusBar || !controlsShown || areControlsLocked) {
+            WindowInsets.statusBars.asPaddingValues().calculateTopPadding().value
+          } else {
+            0f
+          }
+        val portraitPopupTopDp =
+          resolvePortraitPopupTopMarginDp(
+            measuredPillBottomDp = portraitStatusPillBottomDp,
+            measuredAnchorBottomDp = portraitTopBarBottomDp,
+            statusBarTopDp = statusBarTopDp,
+            controlsShown = controlsShown && !areControlsLocked,
+            gapBelowPillDp = 8f,
+          )
+
         AnimatedVisibility(
           currentPlayerUpdate !is PlayerUpdates.None,
           enter = fadeIn(playerControlsEnterAnimationSpec()),
           exit = fadeOut(playerControlsExitAnimationSpec()),
           modifier =
             Modifier
-              .then(
-                if (showSystemStatusBar) {
-                  Modifier.windowInsetsPadding(WindowInsets.statusBars)
-                } else {
-                  Modifier
-                }
-              )
               .constrainAs(playerUpdates) {
                 linkTo(parent.start, parent.end)
-                top.linkTo(parent.top, if (isPortrait) 104.dp else 64.dp)
+                top.linkTo(
+                  parent.top,
+                  if (isPortrait) portraitPopupTopDp else (64f + statusBarTopDp).dp,
+                )
               },
         ) {
           when (currentPlayerUpdate) {
@@ -640,8 +653,37 @@ fun PlayerControls(
           )
         }
 
+        val showLoadingCircle by playerPreferences.showLoadingCircle.collectAsState()
+        val isVideoPreparing by viewModel.isVideoPreparing.collectAsState()
+        val isMediaLoading = showLoadingCircle && (isVideoPreparing || pausedForCache == true)
+        val panelShown by viewModel.panelShown.collectAsState()
+
         AnimatedVisibility(
-          visible = controlsShown && !areControlsLocked,
+          visible = isMediaLoading && sheetShown == Sheets.None && panelShown == Panels.None,
+          enter = fadeIn(playerControlsEnterAnimationSpec()),
+          exit = fadeOut(playerControlsExitAnimationSpec()),
+          modifier =
+            Modifier.constrainAs(loadingIndicator) {
+              end.linkTo(parent.absoluteRight)
+              start.linkTo(parent.absoluteLeft)
+              if (isPortrait && controlsShown && !areControlsLocked) {
+                bottom.linkTo(bottomRightControls.top, spacing.large)
+              } else {
+                top.linkTo(parent.top)
+                bottom.linkTo(parent.bottom)
+              }
+            },
+        ) {
+          LoadingIndicator(
+            modifier =
+              Modifier
+                .size(96.dp)
+                .testTag("player_loading_indicator"),
+          )
+        }
+
+        AnimatedVisibility(
+          visible = controlsShown && !areControlsLocked && !isMediaLoading,
           enter = fadeIn(playerControlsEnterAnimationSpec()),
           exit = fadeOut(playerControlsExitAnimationSpec()),
           modifier =
@@ -656,18 +698,10 @@ fun PlayerControls(
               }
             },
         ) {
-          val showLoadingCircle by playerPreferences.showLoadingCircle.collectAsState()
           val icon = AnimatedImageVector.animatedVectorResource(R.drawable.anim_play_to_pause)
           val interaction = remember { MutableInteractionSource() }
 
-          when {
-            pausedForCache == true && showLoadingCircle -> {
-              LoadingIndicator(
-                modifier = Modifier.size(96.dp),
-              )
-            }
-
-            else -> {
+          run {
               val buttonShadow =
                 Brush.radialGradient(
                   0.0f to Color.Black.copy(alpha = 0.3f),
@@ -874,7 +908,6 @@ fun PlayerControls(
                 }
               }
             }
-          }
         }
 
         AnimatedVisibility(
@@ -1241,12 +1274,6 @@ fun PlayerControls(
           )
         }
 
-        val statusBarTopDp =
-          if (showSystemStatusBar) {
-            WindowInsets.statusBars.asPaddingValues().calculateTopPadding().value
-          } else {
-            0f
-          }
         val portraitFloatingDockTopDp =
           resolveFloatingQuickDockTopMarginDp(
             measuredPillBottomDp = portraitStatusPillBottomDp,
@@ -1349,6 +1376,7 @@ fun PlayerControls(
     val audioTracks by viewModel.audioTracks.collectAsState(persistentListOf())
     val sleepTimerTimeRemaining by viewModel.remainingTime.collectAsState()
     val speedPresets by playerPreferences.speedPresets.collectAsState()
+    val playerActivity = LocalActivity.current as? PlayerActivity
 
     PlayerSheets(
       viewModel = viewModel,
@@ -1389,6 +1417,7 @@ fun PlayerControls(
       onStartSleepTimer = viewModel::startTimer,
       onOpenPanel = onOpenPanel,
       onShowSheet = onOpenSheet,
+      onOpenMediaInfo = { playerActivity?.openMediaInfo() },
       onDismissRequest = { onOpenSheet(Sheets.None) },
     )
 
